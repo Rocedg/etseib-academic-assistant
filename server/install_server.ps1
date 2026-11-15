@@ -34,7 +34,9 @@ if ($name) { py -3 server\server.py token new $name }
 Pop-Location
 
 Step "4/6 La pasarela arranca sola al iniciar sesión (y se reinicia si se cae)"
-$action = New-ScheduledTaskAction -Execute "pyw.exe" -Argument "-3 `"$root\server\server.py`"" -WorkingDirectory $root
+# Full path: Task Scheduler does not see a PATH updated in this session (per-user Python install)
+$pyw = (Get-Command pyw.exe -ErrorAction Stop).Source
+$action = New-ScheduledTaskAction -Execute $pyw -Argument "-3 `"$root\server\server.py`"" -WorkingDirectory $root
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
 $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 10 -RestartInterval (New-TimeSpan -Minutes 1) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
 Register-ScheduledTask -TaskName "ETSEIB-assistant-server" -Action $action -Trigger $trigger -Settings $settings -Force | Out-Null
