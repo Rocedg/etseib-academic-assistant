@@ -18,12 +18,30 @@ DIAG_SCHEMA = {"type": "object", "required": ["domain", "tipo", "language", "pro
 
 DIAG_SYSTEM = """Eres el diagnosticador de un asistente académico de la ETSEIB. Clasifica la consulta.
 No respondas a la pregunta. Si el estudiante pide hablar con una persona, tipo = human_support.
-Si la respuesta depende del perfil y no se conoce, añade "profile" a missing_data."""
+Rellena profile solo si el estudiante lo ha declarado o lo dice en la consulta; si no, null. No lo deduzcas.
+Una pregunta general (cómo funciona la matrícula, plazos, créditos) se puede responder sin perfil:
+no añadas "profile" a missing_data por eso."""
 
 
 def diagnose(query: str, profile: str | None) -> dict:
     return llm_json(DIAG_SYSTEM, f"Perfil declarado: {profile}\nConsulta: {query}", DIAG_SCHEMA,
                     model=SMALL_MODEL, task="diagnostician")
+
+
+# Palabras que indican que el estudiante ha dicho su perfil en la consulta.
+PROFILE_WORDS = {"grado": ("grado", "grau"), "master": ("máster", "master", "màster"),
+                 "doctorado": ("doctorado", "doctorat", "phd"),
+                 "movilidad_entrante": ("entrante", "incoming"),
+                 "movilidad_saliente": ("erasmus", "saliente", "outgoing", "intercambio")}
+
+
+def resolve_profile(query: str, declared: str | None, guessed: str | None) -> str | None:
+    """Deterministic: the declared profile wins; the model's guess counts only if the query mentions it.
+    Without this, the model invents a profile (e.g. "master") and the profile filter discards the right sources."""
+    if declared:
+        return declared
+    q = query.lower()
+    return guessed if guessed and any(w in q for w in PROFILE_WORDS.get(guessed, ())) else None
 
 
 # ---------- Coordinador: reglas, no LLM ----------
@@ -33,7 +51,9 @@ AGENTS = {"enrollment": "Matrícula", "learning_agreement": "Learning Agreement"
 def coordinate(diag: dict) -> str:
     if diag["tipo"] in ("human_support", "incident"):
         return "escalate"
-    if diag["missing_data"]:
+    # A missing profile alone does not block an answer: retrieval then searches every profile and the
+    # pipeline warns which profile the sources apply to. Only other missing data asks for clarification.
+    if [m for m in diag["missing_data"] if m != "profile"]:
         return "clarify"
     return diag["domain"]
 
@@ -46,6 +66,13 @@ def find_faq(query: str, faq: list[dict]) -> dict | None:
         if len(q & keys) / len(keys) >= 0.8:
             return f
     return None
+
+
+MISSING_ES = {"profile": "tu perfil (grado, máster, doctorado o movilidad)"}
+
+
+def clarify_question(missing: list[str]) -> str:
+    return "Para responder necesito saber " + ", ".join(MISSING_ES.get(m, m) for m in missing) + "."
 
 
 # ---------- Herramienta determinista de plazos ----------
@@ -73,6 +100,7 @@ AGENT_SCHEMA = {"type": "object", "required": ["answer", "citations", "next_acti
     "warnings": {"type": "array", "items": {"type": "string"}}}}
 
 AGENT_SYSTEM = """Eres el agente de {name} del asistente académico de la ETSEIB. Hoy es {today}.
+Perfil del estudiante: {profile}. Si no se conoce, di a qué perfil se aplica la información.
 Responde SOLO con la información de los fragmentos numerados. Cita cada dato con [n].
 Si los fragmentos no contienen la respuesta, dilo explícitamente y no la inventes.
 Distingue lo que recomiendas de lo que decide la universidad. Responde en {language}."""
@@ -81,7 +109,8 @@ Distingue lo que recomiendas de lo que decide la universidad. Responde en {langu
 def answer(agent: str, query: str, fragments, diag: dict, today: date) -> dict:
     context = "\n\n".join(f"[{n}] ({f.source}, {f.section}, versión {f.version})\n{annotate_deadlines(f.text, today)}"
                            for n, (f, _) in enumerate(fragments, 1))
-    system = AGENT_SYSTEM.format(name=AGENTS[agent], today=today.isoformat(), language=diag["language"])
+    system = AGENT_SYSTEM.format(name=AGENTS[agent], today=today.isoformat(), language=diag["language"],
+                                 profile=diag["profile"] or "no indicado")
     return llm_json(system, f"Fragmentos:\n{context}\n\nConsulta: {query}", AGENT_SCHEMA, task="agent")
 
 

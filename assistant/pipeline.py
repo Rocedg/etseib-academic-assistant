@@ -10,14 +10,16 @@ def handle_query(query: str, indice, faq: list[dict], today: date, profile: str 
     traza, t0 = {"query": query, "today": today.isoformat()}, time.time()
 
     diag = A.diagnose(query, profile)
-    diag["profile"] = diag["profile"] or profile
+    diag["profile"] = A.resolve_profile(query, profile, diag["profile"])
+    if diag["profile"]:
+        diag["missing_data"] = [m for m in diag["missing_data"] if m != "profile"]
     traza["diagnosis"] = diag
 
     route = A.coordinate(diag)
     traza["route"] = route
     fragments = []
     if route == "clarify":
-        output = {"action": "clarify", "question": f"Para responder necesito: {', '.join(diag['missing_data'])}."}
+        output = {"action": "clarify", "question": A.clarify_question(diag["missing_data"])}
     elif route == "escalate":
         output = {"action": "escalate", "create_ticket": A.create_ticket(query, diag, [], ["petición de atención humana"])}
     else:
@@ -33,6 +35,10 @@ def handle_query(query: str, indice, faq: list[dict], today: date, profile: str 
             output = {"action": "escalate", "create_ticket": A.create_ticket(query, diag, fragments, reasons)}
         else:
             resp["warnings"] += reasons
+            profiles = sorted({p for n, (f, _) in enumerate(fragments, 1) if n in resp["citations"] for p in f.profiles})
+            if not diag["profile"] and profiles:
+                resp["warnings"].append(f"No has indicado tu perfil: esta respuesta se basa en la normativa de "
+                                        f"{', '.join(profiles)}. Si no es tu caso, indícalo y vuelve a preguntar.")
             resp["sources"] = [f"[{n}] {f.source} · {f.section} · {f.url} · v{f.version}"
                                for n, (f, _) in enumerate(fragments, 1) if n in resp["citations"]]
             output = {"action": "answer", **resp}
