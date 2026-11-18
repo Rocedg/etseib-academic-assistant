@@ -9,18 +9,21 @@ from .llm import llm_json
 SMALL_MODEL = os.getenv("LLM_SMALL_MODEL") or None  # diagnosticador y supervisor; None = el principal
 
 # ---------- Diagnosticador ----------
-DIAG_SCHEMA = {"type": "object", "required": ["domain", "tipo", "language", "profile", "missing_data"], "properties": {
-    "domain": {"enum": ["enrollment", "learning_agreement", "documental"]},
+DIAG_SCHEMA = {"type": "object", "required": ["domain", "tipo", "language", "profile", "missing_data", "subqueries"], "properties": {
+    "domain": {"enum": ["enrollment", "learning_agreement", "schedule", "documental"]},
     "tipo": {"enum": ["informational", "guided_task", "incident", "human_support"]},
     "language": {"enum": ["ca", "es", "en"]},
     "profile": {"enum": ["grado", "master", "doctorado", "movilidad_entrante", "movilidad_saliente", None]},
-    "missing_data": {"type": "array", "items": {"type": "string"}}}}
+    "missing_data": {"type": "array", "items": {"type": "string"}},
+    "subqueries": {"type": "array", "items": {"type": "string"}, "maxItems": 3}}}
 
 DIAG_SYSTEM = """Eres el diagnosticador de un asistente académico de la ETSEIB. Clasifica la consulta.
 No respondas a la pregunta. Si el estudiante pide hablar con una persona, tipo = human_support.
 Rellena profile solo si el estudiante lo ha declarado o lo dice en la consulta; si no, null. No lo deduzcas.
 Una pregunta general (cómo funciona la matrícula, plazos, créditos) se puede responder sin perfil:
-no añadas "profile" a missing_data por eso."""
+no añadas "profile" a missing_data por eso.
+domain = schedule si pide que le propongas o compares horarios o grupos.
+Si la consulta junta varias preguntas distintas, sepáralas en subqueries (máximo 3); si es una sola, deja la lista vacía."""
 
 
 def diagnose(query: str, profile: str | None) -> dict:
@@ -45,7 +48,8 @@ def resolve_profile(query: str, declared: str | None, guessed: str | None) -> st
 
 
 # ---------- Coordinador: reglas, no LLM ----------
-AGENTS = {"enrollment": "Matrícula", "learning_agreement": "Learning Agreement", "documental": "Búsqueda documental"}
+AGENTS = {"enrollment": "Matrícula", "learning_agreement": "Learning Agreement", "schedule": "Horarios",
+          "documental": "Búsqueda documental"}
 
 
 def coordinate(diag: dict) -> str:
@@ -146,6 +150,7 @@ def supervise(response: dict, fragments, today: date, threshold: float) -> tuple
 
 # ---------- Derivación ----------
 UNITS = {"enrollment": "Gestión académica (SIAE)", "learning_agreement": "Oficina de movilidad",
+         "schedule": "Gestión académica (SIAE)",
             "documental": "SIAE"}  # tabla de derivación: a validar con el SIAE
 
 
@@ -167,3 +172,26 @@ def ticket_text(t: dict) -> str:
         lines.append("Motivo de la derivación: " + "; ".join(t["pending_questions"]))
     lines += ["", "(Borrador preparado por el asistente académico. Revísalo y añade lo que falte antes de enviarlo.)"]
     return "\n".join(lines)
+
+
+# ---------- Herramienta de horarios: el modelo interpreta, el código combina ----------
+SCHED_SCHEMA = {"type": "object", "required": ["subjects", "prefer", "free_day", "avoid_before"], "properties": {
+    "subjects": {"type": "array", "items": {"type": "string"}},
+    "prefer": {"enum": ["mañana", "tarde", None]},
+    "free_day": {"enum": ["lunes", "martes", "miércoles", "jueves", "viernes", None]},
+    "avoid_before": {"type": ["string", "null"], "pattern": "^[0-2][0-9]:[0-5][0-9]$"}}}
+
+SCHED_SYSTEM = """Extrae de la consulta las preferencias de horario del estudiante. No propongas ningún horario.
+Asignaturas disponibles (código: nombre): {catalog}.
+subjects: códigos de las asignaturas que menciona; lista vacía si no menciona ninguna (se usarán todas).
+prefer: "mañana" o "tarde" si lo dice. free_day: el día que quiere libre. avoid_before: "HH:MM" si no quiere clase antes."""
+
+
+def schedule_params(query: str, cat: dict) -> dict:
+    p = llm_json(SCHED_SYSTEM.format(catalog=", ".join(f"{c}: {v['name']}" for c, v in cat.items())),
+                 f"Consulta: {query}", SCHED_SCHEMA, model=SMALL_MODEL, task="schedule_params")
+    # Validación determinista: lo que el modelo inventa se descarta.
+    p["subjects"] = [c for c in p.get("subjects") or [] if c in cat] or list(cat)
+    if p.get("avoid_before") and not re.fullmatch(r"[0-2]\d:[0-5]\d", p["avoid_before"]):
+        p["avoid_before"] = None
+    return p

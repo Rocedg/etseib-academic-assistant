@@ -170,6 +170,7 @@ def load_pipeline():
     sys.path.insert(0, str(ROOT))
     import assistant.agents as A
     import assistant.llm as L
+    import assistant.schedule as S
     from assistant.corpus import load_corpus
     from assistant.memory import AnswerMemory, fingerprint
     from assistant.pipeline import handle_query
@@ -190,6 +191,8 @@ def load_pipeline():
     A.diagnose = wrap(A.diagnose, "diagnosis")
     A.answer = wrap(A.answer, "drafting")
     A.supervise = wrap(A.supervise, "verification")
+    A.schedule_params = wrap(A.schedule_params, "drafting")
+    S.verify = wrap(S.verify, "verification")
     if memory is not None:
         memory.lookup = wrap(memory.lookup, "memory")
     search = index.search
@@ -228,7 +231,7 @@ def worker():
                 j["retrieved"] = trace["retrieved_view"]
             j.update(status="done", result=trace["output"], latency_s=trace["latency_s"],
                      detail={k: trace.get(k) for k in ("diagnosis", "route", "faq", "supervisor", "memory",
-                                                       "memory_stored")})
+                                                       "memory_stored", "subqueries", "schedule")})
             if trace["output"].get("action") == "escalate":
                 j["ticket_status"] = "offered"
         except Exception as e:  # returned to the client; the stack trace stays in the console

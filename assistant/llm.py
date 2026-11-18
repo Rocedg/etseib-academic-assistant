@@ -1,6 +1,7 @@
 """Capa de acceso al model. Todo el system llama a `llm_json` y nunca a un proveedor concreto,
 así el model es un parámetro de configuración (Ollama local, API compatible OpenAI/Azure, o mock)."""
 import json
+import re
 import os
 import urllib.error
 import urllib.request
@@ -70,7 +71,18 @@ def _mock(task, user):
         domain = ("learning_agreement" if any(k in lowered for k in ("learning", "erasmus", "movilidad", "mobilitat"))
                    else "enrollment" if any(k in lowered for k in ("matr", "asignatura", "assignatura")) else "documental")
         category = "human_support" if any(k in lowered for k in ("hablar con", "persona", "queja", "recurso")) else "informational"
-        return {"domain": domain, "tipo": category, "language": "es", "profile": None, "missing_data": []}
+        if any(k in lowered for k in ("horario", "grupos")):
+            domain = "schedule"
+        q = user.split("Consulta:", 1)[-1].strip()
+        subs = [re.sub(r"^(?:y|i|and)\s+", "", s.strip(" ¿?.,"), flags=re.I).capitalize() + "?" for s in re.split(r"\?\s*(?:y\s+)?¿|\s+y además\s+", q, flags=re.I) if s.strip(" ¿?.,")]
+        return {"domain": domain, "tipo": category, "language": "es", "profile": None, "missing_data": [],
+                "subqueries": subs if len(subs) > 1 else []}
+    if task == "schedule_params":
+        days = ("lunes", "martes", "miércoles", "jueves", "viernes")
+        free = next((d for d in days if re.search(rf"{d} libre|sin clase (?:el )?{d}|no (?:tener|quiero) clase (?:el )?{d}", lowered)), None)
+        early = re.search(r"antes de las (\d{1,2})", lowered)
+        return {"subjects": [], "prefer": "mañana" if "mañana" in lowered else "tarde" if "tarde" in lowered else None,
+                "free_day": free, "avoid_before": f"{int(early.group(1)):02d}:00" if early else None}
     if task == "agent":
         return {"answer": "Según la fuente [1], consulta el procedimiento indicado.", "citations": [1],
                 "next_actions": ["Revisar la fuente [1]"], "warnings": []}
