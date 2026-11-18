@@ -52,6 +52,10 @@ python server/server.py --mock      # http://127.0.0.1:8080/ - fake answers, no 
 
 Full traces are written to `%USERPROFILE%\.etseib-assistant\traces\<id>.json`. Never commit tokens or put them in URLs or screenshots.
 
+## Watchdog and availability (C12)
+
+The scheduled task runs `server/watchdog.py`, which starts the gateway and restarts it if it exits, if `/health` fails 3 times in a row (hung) or if one query runs for more than 15 min; it also tries `ollama serve` if Ollama stops answering. Every outage is logged in `watchdog.jsonl`; `python server/watchdog.py --report` prints uptime, outages, MTTR and MTBF.
+
 ## Limits
 
 - After a Windows restart the gateway only comes back when someone logs in: pause Windows Update while the laptop is unattended.

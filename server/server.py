@@ -297,6 +297,8 @@ class Gateway(BaseHTTPRequestHandler):
                                         "model": getattr(L, "MODEL", None), "ollama": None if MOCK else _ollama_version(),
                                         "fragments": len(PIPE["index"].fragments) if PIPE else 0,
                                         "queued": QUEUE.qsize(),
+                                        "running_s": round(time.time() - JOBS[CURRENT["job"]]["started"], 1)
+                                        if CURRENT["job"] in JOBS else None,
                                         "memory": PIPE["memory"].summary() if PIPE.get("memory") else None})
             user = who(self.headers.get("Authorization"))
             if not user:

@@ -33,14 +33,14 @@ $name = Read-Host "Nombre para un token nuevo (Intro para saltar si ya tienes un
 if ($name) { py -3 server\server.py token new $name }
 Pop-Location
 
-Step "4/6 La pasarela arranca sola al iniciar sesión (y se reinicia si se cae)"
+Step "4/6 La pasarela arranca sola al iniciar sesión; el watchdog la reinicia si se cae o se cuelga"
 # Full path: Task Scheduler does not see a PATH updated in this session (per-user Python install)
 $pyw = (Get-Command pyw.exe -ErrorAction Stop).Source
-$action = New-ScheduledTaskAction -Execute $pyw -Argument "-3 `"$root\server\server.py`"" -WorkingDirectory $root
+$action = New-ScheduledTaskAction -Execute $pyw -Argument "-3 `"$root\server\watchdog.py`"" -WorkingDirectory $root
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
 $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 10 -RestartInterval (New-TimeSpan -Minutes 1) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
 Register-ScheduledTask -TaskName "ETSEIB-assistant-server" -Action $action -Trigger $trigger -Settings $settings -Force | Out-Null
-Get-CimInstance Win32_Process -Filter "Name like 'py%.exe'" | Where-Object CommandLine -like "*server\server.py*" | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+Get-CimInstance Win32_Process -Filter "Name like 'py%.exe'" | Where-Object { $_.CommandLine -like "*server\server.py*" -or $_.CommandLine -like "*server\watchdog.py*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
 Start-ScheduledTask -TaskName "ETSEIB-assistant-server"
 $ok = $false
 foreach ($i in 1..90) { try { $s = Invoke-RestMethod http://127.0.0.1:8080/health; $ok = $true; break } catch { Start-Sleep 2 } }
