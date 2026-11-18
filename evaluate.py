@@ -35,7 +35,7 @@ def main(today: date):
             "recall@k": (c["expected_source"] in retrieved) if "expected_source" in c else None,
             "key_facts_ok": all(h in text for h in c["key_facts"]) if c.get("key_facts") and s["action"] == "answer" else None,
             "with_source": bool(s.get("sources")) if s["action"] == "answer" else None,
-            "unit_ok": (s["create_ticket"]["recommended_unit"] == c["expected_unit"]) if "expected_unit" in c and s["action"] == "escalate" else None,
+            "unit_ok": (s["recommended_unit"] == c["expected_unit"]) if "expected_unit" in c and s["action"] == "escalate" else None,
             "latency_s": t["latency_s"]})
         (DATA.parent / "traces").mkdir(exist_ok=True)
         (DATA.parent / "traces" / f"{c['id']}.json").write_text(json.dumps(t, ensure_ascii=False, indent=2, default=str), encoding="utf-8")

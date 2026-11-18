@@ -8,6 +8,8 @@ RAG pipeline locally and only answers /v1/queries. Everything except / and /heal
     python server/server.py token new edgar      # creates one and prints it ONCE
     python server/server.py token list
     python server/server.py token revoke edgar   # takes effect immediately, no restart
+    python server/server.py memory list          # answers reused from the query memory
+    python server/server.py memory forget <id>   # drop one (e.g. a wrong answer) · memory clear: drop all
 
 Run:
     python server/server.py                      # real mode: Ollama + qwen3:8b by default
@@ -47,6 +49,8 @@ DATA_DIR = Path(os.getenv("SERVER_DATA", Path.home() / ".etseib-assistant"))
 TOKENS = DATA_DIR / "tokens.json"       # only the SHA-256 of each token is stored
 ACCESS_LOG = DATA_DIR / "access.jsonl"  # who called what, status and duration (never the query text)
 TRACES = DATA_DIR / "traces"            # full trace of every query (debugging and evaluation)
+MEMORY_FILE = DATA_DIR / "answer_memory.json"   # verified answers reused for equivalent queries
+USE_MEMORY = os.getenv("ANSWER_MEMORY", "on").lower() != "off"
 UI = HERE / "ui.html"
 MAX_QUEUE = int(os.getenv("SERVER_MAX_QUEUE", "20"))
 HISTORY = int(os.getenv("SERVER_HISTORY", "30"))    # recent queries reloaded at start-up
@@ -79,6 +83,26 @@ def token_command(args):
             print(f"{n:15} creado {v['created']}")
     else:
         print("Uso: python server/server.py token new|revoke <nombre>  ·  python server/server.py token list")
+
+
+def memory_command(args):
+    """Operator view of the query memory. The server may keep running: it re-reads the file when it changes."""
+    data = json.loads(MEMORY_FILE.read_text(encoding="utf-8")) if MEMORY_FILE.exists() else {"entries": [], "stats": {}}
+    if args[:1] == ["list"]:
+        for e in data["entries"]:
+            print(f"{e['id']}  {e['hits']:>3} usos  {e['profile'] or '-':18} {e['query'][:70]}")
+        print(f"\n{len(data['entries'])} entradas · {data['stats']}")
+    elif args[:1] == ["forget"] and len(args) == 2:
+        n = len(data["entries"])
+        data["entries"] = [e for e in data["entries"] if e["id"] != args[1]]
+        MEMORY_FILE.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        print("Olvidada." if len(data["entries"]) < n else "No existe.")
+    elif args[:1] == ["clear"]:
+        data["entries"] = []
+        MEMORY_FILE.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        print("Memoria vaciada.")
+    else:
+        print("Uso: python server/server.py memory list|clear|forget <id>")
 
 
 def who(header):
@@ -114,12 +138,14 @@ def load_pipeline():
     import assistant.agents as A
     import assistant.llm as L
     from assistant.corpus import load_corpus
+    from assistant.memory import AnswerMemory, fingerprint
     from assistant.pipeline import handle_query
     from assistant.retrieval import Index
     t = time.time()
     index = Index(load_corpus(ROOT / "data" / "corpus"))   # embeddings computed ONCE, at start-up
-    PIPE.update(index=index, llm=L, handle=handle_query,
-                faq=json.loads((ROOT / "data" / "faq.json").read_text(encoding="utf-8")))
+    faq = json.loads((ROOT / "data" / "faq.json").read_text(encoding="utf-8"))
+    memory = AnswerMemory(None if MOCK else MEMORY_FILE, fingerprint(index.fragments, faq)) if USE_MEMORY else None
+    PIPE.update(index=index, llm=L, handle=handle_query, faq=faq, memory=memory, agents=A)
 
     # Instrumentation without touching assistant/: pipeline.py calls A.<function>, so wrapping the
     # module attributes is enough for the UI to see the current stage and the retrieved fragments.
@@ -131,6 +157,8 @@ def load_pipeline():
     A.diagnose = wrap(A.diagnose, "diagnosis")
     A.answer = wrap(A.answer, "drafting")
     A.supervise = wrap(A.supervise, "verification")
+    if memory is not None:
+        memory.lookup = wrap(memory.lookup, "memory")
     search = index.search
 
     def search_and_record(*a, **k):
@@ -161,9 +189,15 @@ def worker():
         try:
             inp = j["input"]
             today = date.fromisoformat(inp.get("today") or date.today().isoformat())
-            trace = PIPE["handle"](inp["query"], PIPE["index"], PIPE["faq"], today, inp.get("profile"))
+            trace = PIPE["handle"](inp["query"], PIPE["index"], PIPE["faq"], today, inp.get("profile"),
+                                   memory=PIPE["memory"], use_memory=not inp.get("no_memory"))
+            if "retrieved_view" in trace:   # answer from the memory: show the sources it was based on
+                j["retrieved"] = trace["retrieved_view"]
             j.update(status="done", result=trace["output"], latency_s=trace["latency_s"],
-                     detail={k: trace.get(k) for k in ("diagnosis", "route", "faq", "supervisor")})
+                     detail={k: trace.get(k) for k in ("diagnosis", "route", "faq", "supervisor", "memory",
+                                                       "memory_stored")})
+            if trace["output"].get("action") == "escalate":
+                j["ticket_status"] = "offered"
         except Exception as e:  # returned to the client; the stack trace stays in the console
             traceback.print_exc()
             trace = {"error": f"{type(e).__name__}: {e}"}
@@ -173,18 +207,23 @@ def worker():
         j["finished"] = time.time()
         j["stage"] = j["status"]
         CURRENT["job"] = None
-        try:
-            if MOCK:
-                raise StopIteration   # rehearsal: nothing is written to disk
-            TRACES.mkdir(parents=True, exist_ok=True)
-            trace["_server"] = {k: v for k, v in j.items() if k != "event"}
-            (TRACES / f"{jid}.json").write_text(json.dumps(trace, ensure_ascii=False, indent=2, default=str),
-                                                encoding="utf-8")
-        except StopIteration:
-            pass
-        except Exception:
-            traceback.print_exc()
+        j["trace"] = trace
+        _persist(jid)
         j["event"].set()
+
+
+def _persist(jid):
+    """Write the full trace plus the server view to disk (not in --mock)."""
+    if MOCK:
+        return
+    j = JOBS[jid]
+    try:
+        TRACES.mkdir(parents=True, exist_ok=True)
+        trace = {**j.get("trace", {}), "_server": {k: v for k, v in j.items() if k not in ("event", "trace")}}
+        (TRACES / f"{jid}.json").write_text(json.dumps(trace, ensure_ascii=False, indent=2, default=str),
+                                            encoding="utf-8")
+    except Exception:
+        traceback.print_exc()
 
 
 def load_history():
@@ -193,11 +232,12 @@ def load_history():
         return
     for p in sorted(TRACES.glob("*.json"), key=lambda p: p.stat().st_mtime)[-HISTORY:]:
         try:
-            r = json.loads(p.read_text(encoding="utf-8")).get("_server")
+            trace = json.loads(p.read_text(encoding="utf-8"))
+            r = trace.pop("_server", None)
             if r and r.get("status") in ("done", "error"):
                 ev = threading.Event()
                 ev.set()
-                JOBS[r["id"]] = {**r, "event": ev}
+                JOBS[r["id"]] = {**r, "trace": trace, "event": ev}
         except Exception:
             pass
 
@@ -205,7 +245,15 @@ def load_history():
 def view(jid):
     j = JOBS[jid]
     v = {k: j[k] for k in ("id", "status", "created", "result", "error", "latency_s", "stage", "stages",
-                           "retrieved", "detail", "llm_calls", "user") if k in j}
+                           "retrieved", "detail", "llm_calls", "user", "ticket_status") if k in j}
+    r = v.get("result")
+    if r and "ticket_draft" in r:
+        # the draft is only shown once the student has said yes
+        r = {k: x for k, x in r.items() if k != "ticket_draft"}
+        if j.get("ticket_status") == "accepted":
+            r["ticket"] = j["result"]["ticket_draft"]
+            r["ticket_text"] = PIPE["agents"].ticket_text(j["result"]["ticket_draft"]) if PIPE else ""
+        v["result"] = r
     v.update(query=j["input"].get("query"), profile=j["input"].get("profile"), today=j["input"].get("today"))
     if j["status"] == "running":
         v["elapsed_s"] = round(time.time() - j["started"], 1)
@@ -248,7 +296,8 @@ class Gateway(BaseHTTPRequestHandler):
                 return self._send(200, {"ok": bool(PIPE), "auth": AUTH, "backend": getattr(L, "BACKEND", None),
                                         "model": getattr(L, "MODEL", None), "ollama": None if MOCK else _ollama_version(),
                                         "fragments": len(PIPE["index"].fragments) if PIPE else 0,
-                                        "queued": QUEUE.qsize()})
+                                        "queued": QUEUE.qsize(),
+                                        "memory": PIPE["memory"].summary() if PIPE.get("memory") else None})
             user = who(self.headers.get("Authorization"))
             if not user:
                 return self._send(401, {"error": "falta un token válido (Authorization: Bearer ...)"})
@@ -259,6 +308,8 @@ class Gateway(BaseHTTPRequestHandler):
                                         for t in last])
             if path == "/v1/queries" and method == "POST":
                 return self._new_query(user, "wait=1" in qs)
+            if path.startswith("/v1/queries/") and path.endswith("/ticket") and method == "POST":
+                return self._ticket(user, path.split("/")[3])
             if path.startswith("/v1/queries/") and method == "GET":
                 jid = path.rsplit("/", 1)[1]
                 return self._send(200, view(jid)) if jid in JOBS else self._send(404, {"error": "no existe"})
@@ -273,6 +324,23 @@ class Gateway(BaseHTTPRequestHandler):
                   "ip": self.headers.get("X-Forwarded-For") or self.client_address[0],
                   "method": method, "path": path, "code": self._code, "ms": round((time.time() - t0) * 1000)})
 
+    def _ticket(self, user, jid):
+        """The student answers "¿Quieres que te prepare el borrador del ticket?" (accept: true/false)."""
+        j = JOBS.get(jid)
+        if not j or j.get("ticket_status") not in ("offered", "accepted", "declined"):
+            return self._send(404, {"error": "esta consulta no tiene un ticket que ofrecer"})
+        if AUTH and j.get("user") != user:
+            return self._send(403, {"error": "solo quien hizo la consulta puede pedir su ticket"})
+        try:
+            accept = json.loads(self._body() or b"{}").get("accept")
+        except json.JSONDecodeError:
+            raise ValueError("el cuerpo no es JSON")
+        if not isinstance(accept, bool):
+            raise ValueError("falta 'accept' (true o false)")
+        j["ticket_status"] = "accepted" if accept else "declined"
+        _persist(jid)
+        return self._send(200, view(jid))
+
     def _new_query(self, user, wait):
         try:
             e = json.loads(self._body() or b"{}")
@@ -286,7 +354,7 @@ class Gateway(BaseHTTPRequestHandler):
             return self._send(429, {"error": f"cola llena ({MAX_QUEUE}); prueba más tarde"})
         jid = uuid.uuid4().hex[:12]
         JOBS[jid] = {"id": jid, "status": "queued", "created": time.time(), "user": user,
-                     "input": {k: e.get(k) for k in ("query", "profile", "today")}, "event": threading.Event()}
+                     "input": {k: e.get(k) for k in ("query", "profile", "today", "no_memory")}, "event": threading.Event()}
         QUEUE.put(jid)
         if wait:
             JOBS[jid]["event"].wait()
@@ -320,6 +388,8 @@ def _log(row):
 def main():
     if sys.argv[1:2] == ["token"]:
         return token_command(sys.argv[2:])
+    if sys.argv[1:2] == ["memory"]:
+        return memory_command(sys.argv[2:])
     if AUTH and not _read_tokens():
         sys.exit("No hay tokens. Crea uno antes:  python server/server.py token new <tu_nombre>")
     load_pipeline()

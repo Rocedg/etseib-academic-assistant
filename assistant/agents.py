@@ -150,6 +150,20 @@ UNITS = {"enrollment": "Gestión académica (SIAE)", "learning_agreement": "Ofic
 
 
 def create_ticket(query, diag, fragments, reasons):
-    return {"summary": query[:200], "provided_data": {k: diag[k] for k in ("profile", "language")},
+    """Borrador de ticket. Determinista (sin LLM) y nunca se envía solo: el estudiante lo revisa y lo copia."""
+    return {"summary": query[:200], "query": query, "provided_data": {k: diag[k] for k in ("profile", "language")},
             "sources_consulted": [f"{f.source} ({f.version})" for f, _ in fragments],
             "pending_questions": reasons, "recommended_unit": UNITS.get(diag["domain"], "SIAE")}
+
+
+def ticket_text(t: dict) -> str:
+    """Texto listo para pegar en el formulario de la secretaría (o en un correo)."""
+    lines = [f"Para: {t['recommended_unit']}", "", "Consulta:", t["query"], ""]
+    dp = t["provided_data"]
+    lines.append(f"Perfil: {dp.get('profile') or 'sin indicar'} · Idioma: {dp.get('language') or '–'}")
+    if t["sources_consulted"]:
+        lines.append("Documentos que ha consultado el asistente: " + "; ".join(t["sources_consulted"]))
+    if t["pending_questions"]:
+        lines.append("Motivo de la derivación: " + "; ".join(t["pending_questions"]))
+    lines += ["", "(Borrador preparado por el asistente académico. Revísalo y añade lo que falte antes de enviarlo.)"]
+    return "\n".join(lines)

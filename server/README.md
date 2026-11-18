@@ -40,8 +40,15 @@ python server/server.py --mock      # http://127.0.0.1:8080/ - fake answers, no 
 | `GET /` | No | Web UI (holds no data; asks for the token) |
 | `GET /health` | No | Backend, model, Ollama version, fragment count, queue length |
 | `GET /v1/queries` | Yes | Latest queries (id, text, status, latency) |
-| `POST /v1/queries` | Yes | Body `{"query": "...", "profile": "grado", "today": "2026-10-01"}`; returns `202` with `id`. `?wait=1` waits for the result |
+| `POST /v1/queries` | Yes | Body `{"query": "...", "profile": "grado", "today": "2026-10-01", "no_memory": false}`; returns `202` with `id`. `?wait=1` waits for the result. `no_memory: true` skips the query memory |
+| `POST /v1/queries/{id}/ticket` | Yes | Answer to "¿Quieres que te prepare el borrador del ticket?": body `{"accept": true}`. Only then does the result include `ticket` and `ticket_text` |
 | `GET /v1/queries/{id}` | Yes | `status` (`queued`, `running`, `done`, `error`), `ahead`, `stage`, `stages`, `result`, `retrieved`, `detail`, `llm_calls`, `latency_s` |
+
+## Student profile, ticket offer and query memory
+
+- **Profile at the entrance.** The UI asks once "¿Qué estudias?" (optional, "Prefiero no decirlo" allowed), keeps it in the browser and sends it with every query. It can be changed from the header.
+- **Ticket offer.** When a query must go to a person, nothing is created: the student is asked whether they want a draft. If yes, the draft (query, profile, documents already consulted, reason) appears in an editable box to copy into the secretariat's form. The assistant never sends it.
+- **Query memory** (`assistant/memory.py`, file `answer_memory.json` in the data folder). Only answers the supervisor approved without warnings are stored. An equivalent query (same normalised words, or Jaccard >= 0.8, same declared profile) is answered in milliseconds without the model. Entries are invalidated when any corpus document or FAQ changes, answers that depend on a deadline only count on the same day, entries expire after 30 days, and queries with an e-mail, DNI/NIE or phone number are never stored. The student can ask the model again; the operator manages it with `python server/server.py memory list|forget <id>|clear`. `ANSWER_MEMORY=off` disables it.
 
 Full traces are written to `%USERPROFILE%\.etseib-assistant\traces\<id>.json`. Never commit tokens or put them in URLs or screenshots.
 
