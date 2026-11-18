@@ -99,6 +99,7 @@ dialog input{width:100%;margin:10px 0}
 .b-mem{background:var(--ok-soft);color:var(--ok)}
 .nota{color:var(--muted);font-size:13px;margin-top:6px}
 #dlgDoc{max-width:760px}
+#dlgCuenta{max-width:540px}
 #docBody{max-height:60vh;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 14px;background:var(--bg);margin-top:10px}
 #docBody h3{font-size:15px;margin:14px 0 4px}
 #docBody .sec{border-radius:8px;padding:2px 8px;margin:0 -8px}
@@ -158,6 +159,15 @@ dialog input{width:100%;margin:10px 0}
   <div class="perfiles" id="opcPerfil"></div>
 </dialog>
 
+<dialog id="dlgCuenta">
+  <h2 style="margin:0 0 4px;font-size:17px">¿Usamos los datos de tu cuenta?</h2>
+  <div style="color:var(--muted);font-size:13.5px">Has iniciado sesión como estudiante matriculado. Si lo permites, el asistente usará
+    estos datos de tu cuenta para buscar la normativa que te aplica:</div>
+  <div class="ticket" id="cuentaDatos"></div>
+  <div class="nota">Nunca accede a tu expediente, tus notas ni tus datos de contacto. Puedes cambiar de opinión cuando quieras desde la cabecera.</div>
+  <div class="fila" style="justify-content:flex-end"><button id="cuentaNo">No, pregúntame solo si hace falta</button><button class="primary" id="cuentaSi">Usar mis datos</button></div>
+</dialog>
+
 <dialog id="dlgDoc">
   <h2 style="margin:0;font-size:17px" id="docTitle">Documento</h2>
   <div class="nota" id="docMeta"></div>
@@ -194,7 +204,7 @@ const PROFILES = [["grado","Grado"],["master","Máster"],["doctorado","Doctorado
                   ["movilidad_entrante","Movilidad entrante"],["movilidad_saliente","Movilidad saliente (Erasmus…)"]];
 let token = store.get("assistant_token") || "", authRequired = true, timer = null, current = null;
 
-// ---- perfil a la entrada: se pregunta una vez y se recuerda en este navegador ----
+// ---- perfil: de la cuenta (con permiso) o, si no, solo cuando la respuesta depende de él ----
 function setProfile(p, keep = true) {
   if (keep) store.set("assistant_profile", p || "none");
   $("perfil").value = p || "";
@@ -208,19 +218,40 @@ function askProfile() {
   $("opcPerfil").querySelectorAll("button").forEach(b => b.onclick = () => { setProfile(b.dataset.p); $("dlgPerfil").close(); $("consulta").focus(); });
   if (!$("dlgPerfil").open) $("dlgPerfil").showModal();
 }
-$("pillPerfil").onclick = () => { if (!profileLocked) askProfile(); };
-let profileLocked = false;
-async function loadAccount() {   // signed-in student: the profile comes from the account, not from the page
+$("pillPerfil").onclick = () => { if (account) askConsent(); else askProfile(); };
+let profileLocked = false, account = null;
+// ---- signed-in student: the account offers its profile, and it is used only if the student allows it ----
+function applyAccount(me) {
+  account = me.account;
+  profileLocked = !!me.profile_from_account;
+  $("perfil").disabled = profileLocked;
+  if (profileLocked) {
+    setProfile(me.profile, false);
+    $("pillPerfil").textContent += " · de tu cuenta"; $("pillPerfil").title = "Datos de tu cuenta: pulsa para dejar de usarlos";
+  } else {
+    const saved = store.get("assistant_profile");
+    setProfile(saved && saved !== "none" ? saved : "", false);
+  }
+}
+async function loadAccount() {
   try {
     const me = await api("GET", "/v1/me");
-    if (me.profile_from_account) {
-      profileLocked = true; setProfile(me.profile, false);
-      $("pillPerfil").textContent += " · de tu cuenta"; $("pillPerfil").title = "Perfil de tu cuenta de estudiante";
-      $("perfil").disabled = true;
-    }
+    applyAccount(me);
+    if (me.account && me.consent === null) askConsent();   // asked once; the answer is remembered on the server
     return me;
   } catch (e) { return null; }
 }
+function askConsent() {
+  const name = (PROFILES.find(x => x[0] === account.profile) || [, account.profile])[1];
+  $("cuentaDatos").innerHTML = `<b>Perfil:</b> ${esc(name)}`;
+  $("dlgCuenta").showModal();
+}
+async function setConsent(allow) {
+  $("dlgCuenta").close();
+  try { applyAccount(await api("POST", "/v1/me/consent", {allow})); } catch (e) { alertBox(e.message); }
+}
+$("cuentaSi").onclick = () => setConsent(true);
+$("cuentaNo").onclick = () => setConsent(false);
 $("perfil").onchange = () => setProfile($("perfil").value);
 
 async function api(method, path, body) {
@@ -309,6 +340,11 @@ function drawResult(j) {
     h += `<div class="respuesta">${withCitations(r.answer)}</div>`;
     if ((r.next_actions || []).length) h += `<h2 style="margin-top:14px">Siguientes pasos</h2><ul class="lista">${r.next_actions.map(a => `<li>${withCitations(a)}</li>`).join("")}</ul>`;
     (r.warnings || []).forEach(a => h += `<div class="aviso">⚠ ${esc(a)}</div>`);
+    if ((r.needs_profile || []).length && !j.profile) {   // the profile is asked only when the answer depends on it
+      h += `<div class="ticket"><h2>Esta respuesta depende de lo que estudias. ¿Me lo dices para afinarla?</h2><div class="fila">` +
+        (account ? `<button class="primary" data-perfil="__cuenta">Usar el de mi cuenta</button>` : "") +
+        PROFILES.map(([v, n]) => `<button data-perfil="${v}">${n}</button>`).join("") + `</div></div>`;
+    }
   } else if (r.action === "clarify") {
     h += `<span class="badge b-info">Pide aclaración</span><div class="respuesta">${esc(r.question)}</div>`;
   } else if (r.action === "escalate") {
@@ -360,6 +396,10 @@ function drawResult(j) {
     catch (e) { $("txtTicket").select(); }
   };
   if ($("sinMemoria")) $("sinMemoria").onclick = () => send(j.query, j.profile, j.today, true);
+  $("resultado").querySelectorAll("[data-perfil]").forEach(b => b.onclick = async () => {
+    if (b.dataset.perfil === "__cuenta") { await setConsent(true); return send(j.query, account.profile, j.today, false); }
+    setProfile(b.dataset.perfil); send(j.query, b.dataset.perfil, j.today, false);
+  });
   $("resultado").querySelectorAll("[data-doc]").forEach(b => b.onclick = () => openDoc(b.dataset.doc, b.dataset.sec));
   $("resultado").querySelectorAll("[data-abrir]").forEach(b => b.onclick = () => $("f" + b.dataset.abrir).classList.toggle("abierta"));
   $("resultado").querySelectorAll("sup.cita").forEach(s => s.onclick = () => {
@@ -436,11 +476,10 @@ setProfile(savedProfile === "none" ? "" : savedProfile, false);
   await health(); setInterval(health, 15000);
   if (authRequired && !token) {
     askToken();
-    $("dlgToken").addEventListener("close", async () => { await loadAccount(); if (!profileLocked && !savedProfile) askProfile(); }, {once: true});
+    $("dlgToken").addEventListener("close", () => loadAccount(), {once: true});
     return;
   }
   await loadAccount();
-  if (!profileLocked && !savedProfile) askProfile();
   loadHistory();
   // if the tab was closed while a query was running, the server finished it: pick it up again
   const pending = store.get("assistant_pending");

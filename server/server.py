@@ -6,7 +6,8 @@ Only the standard library is used (Python 3.10+). Ollama is never exposed: the g
 RAG pipeline locally and only answers /v1/queries. Everything except / and /health needs a personal token:
 
     python server/server.py token new edgar      # creates one and prints it ONCE
-    python server/server.py token new ana --perfil grado   # signed-in student: the profile comes from the account
+    python server/server.py token new ana --perfil grado   # signed-in student: the account offers the profile;
+                                                           # it is used only if the student allows it (/v1/me/consent)
     python server/server.py token list
     python server/server.py token revoke edgar   # takes effect immediately, no restart
     python server/server.py memory list          # answers reused from the query memory
@@ -50,6 +51,7 @@ DATA_DIR = Path(os.getenv("SERVER_DATA", Path.home() / ".etseib-assistant"))
 TOKENS = DATA_DIR / "tokens.json"       # only the SHA-256 of each token is stored
 ACCESS_LOG = DATA_DIR / "access.jsonl"  # who called what, status and duration (never the query text)
 TRACES = DATA_DIR / "traces"            # full trace of every query (debugging and evaluation)
+CONSENT = DATA_DIR / "consent.json"     # whether each student lets the assistant use the data of their account
 MEMORY_FILE = DATA_DIR / "answer_memory.json"   # verified answers reused for equivalent queries
 USE_MEMORY = os.getenv("ANSWER_MEMORY", "on").lower() != "off"
 UI = HERE / "ui.html"
@@ -92,11 +94,28 @@ def token_command(args):
         print("Uso: python server/server.py token new <nombre> [--perfil grado|master|...]  ·  token revoke <nombre>  ·  token list")
 
 
-def profile_of(user):
+def account_profile(user):
     """Profile linked to the account (simulates the student's record after signing in with the UPC account)."""
     if not AUTH:
         return MOCK_PROFILE
     return _read_tokens().get(user, {}).get("profile")
+
+
+def consent_of(user):
+    """True / False once the student has answered, None while they have not been asked."""
+    return (json.loads(CONSENT.read_text(encoding="utf-8")) if CONSENT.exists() else {}).get(user)
+
+
+def set_consent(user, allow):
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    c = json.loads(CONSENT.read_text(encoding="utf-8")) if CONSENT.exists() else {}
+    c[user] = bool(allow)
+    CONSENT.write_text(json.dumps(c, indent=2), encoding="utf-8")
+
+
+def profile_of(user):
+    """The account's profile is used only if the student allowed it."""
+    return account_profile(user) if consent_of(user) else None
 
 
 def memory_command(args):
@@ -318,8 +337,10 @@ class Gateway(BaseHTTPRequestHandler):
             if not user:
                 return self._send(401, {"error": "falta un token válido (Authorization: Bearer ...)"})
             if path == "/v1/me" and method == "GET":
-                p = profile_of(user)
-                return self._send(200, {"user": user, "profile": p, "profile_from_account": bool(p)})
+                return self._send(200, self._me(user))
+            if path == "/v1/me/consent" and method == "POST":
+                set_consent(user, json.loads(self._body() or b"{}").get("allow"))
+                return self._send(200, self._me(user))
             if path.startswith("/v1/docs/") and method == "GET":
                 return self._doc(path.rsplit("/", 1)[1])
             if path == "/v1/queries" and method == "GET":
@@ -376,6 +397,12 @@ class Gateway(BaseHTTPRequestHandler):
         j["ticket_status"] = "accepted" if accept else "declined"
         _persist(jid)
         return self._send(200, view(jid))
+
+    def _me(self, user):
+        """What the account offers, whether the student allowed its use, and the profile actually applied."""
+        offered, p = account_profile(user), profile_of(user)
+        return {"user": user, "account": {"profile": offered} if offered else None, "consent": consent_of(user),
+                "profile": p, "profile_from_account": bool(p)}
 
     def _new_query(self, user, wait):
         try:

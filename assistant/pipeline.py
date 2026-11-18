@@ -65,6 +65,7 @@ def handle_query(query: str, indice, faq: list[dict], today: date, profile: str 
             resp["warnings"] += reasons
             profiles = sorted({p for n, (f, _) in enumerate(fragments, 1) if n in resp["citations"] for p in f.profiles})
             if not diag["profile"] and profiles:
+                resp["needs_profile"] = profiles   # the interface asks for the profile only in this case
                 resp["warnings"].append(f"No has indicado tu perfil: esta respuesta se basa en la normativa de "
                                         f"{', '.join(profiles)}. Si no es tu caso, indícalo y vuelve a preguntar.")
             resp["sources"] = [f"[{n}] {f.source} · {f.section} · {f.url} · v{f.version}"
