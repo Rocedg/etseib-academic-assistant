@@ -6,6 +6,7 @@ Only the standard library is used (Python 3.10+). Ollama is never exposed: the g
 RAG pipeline locally and only answers /v1/queries. Everything except / and /health needs a personal token:
 
     python server/server.py token new edgar      # creates one and prints it ONCE
+    python server/server.py token new ana --perfil grado   # signed-in student: the profile comes from the account
     python server/server.py token list
     python server/server.py token revoke edgar   # takes effect immediately, no restart
     python server/server.py memory list          # answers reused from the query memory
@@ -56,6 +57,9 @@ MAX_QUEUE = int(os.getenv("SERVER_MAX_QUEUE", "20"))
 HISTORY = int(os.getenv("SERVER_HISTORY", "30"))    # recent queries reloaded at start-up
 MAX_BODY = 64_000
 STAGE_DELAY = float(os.getenv("MOCK_STAGE_DELAY", "1.5")) if MOCK else 0.0
+PROFILES = ("grado", "master", "doctorado", "movilidad_entrante", "movilidad_saliente")
+MOCK_PROFILE = os.getenv("MOCK_PROFILE") or None   # --mock: simulate a signed-in student with this profile
+CORPUS = ROOT / "data" / "corpus"
 AUTH = not MOCK                         # --mock only listens on 127.0.0.1 and returns fake answers
 
 
@@ -70,19 +74,29 @@ def _read_tokens():
 def token_command(args):
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     tk = _read_tokens()
-    if args[:1] == ["new"] and len(args) == 2:
+    if args[:1] == ["new"] and len(args) in (2, 4) and (len(args) == 2 or args[2] == "--perfil"):
+        profile = args[3] if len(args) == 4 else None
+        if profile and profile not in PROFILES:
+            return print(f"Perfil no válido. Usa uno de: {', '.join(PROFILES)}")
         t = secrets.token_urlsafe(32)
-        tk[args[1]] = {"sha256": _hash(t), "created": datetime.now().isoformat(timespec="seconds")}
+        tk[args[1]] = {"sha256": _hash(t), "created": datetime.now().isoformat(timespec="seconds"), "profile": profile}
         TOKENS.write_text(json.dumps(tk, indent=2), encoding="utf-8")
-        print(f"Token para {args[1]} (cópialo ahora; no se vuelve a mostrar):\n\n{t}\n")
+        print(f"Token para {args[1]}{' (perfil ' + profile + ')' if profile else ''} (cópialo ahora; no se vuelve a mostrar):\n\n{t}\n")
     elif args[:1] == ["revoke"] and len(args) == 2:
         print("Revocado." if tk.pop(args[1], None) else "No existe.")
         TOKENS.write_text(json.dumps(tk, indent=2), encoding="utf-8")
     elif args[:1] == ["list"]:
         for n, v in tk.items():
-            print(f"{n:15} creado {v['created']}")
+            print(f"{n:15} creado {v['created']}  perfil {v.get('profile') or '-'}")
     else:
-        print("Uso: python server/server.py token new|revoke <nombre>  ·  python server/server.py token list")
+        print("Uso: python server/server.py token new <nombre> [--perfil grado|master|...]  ·  token revoke <nombre>  ·  token list")
+
+
+def profile_of(user):
+    """Profile linked to the account (simulates the student's record after signing in with the UPC account)."""
+    if not AUTH:
+        return MOCK_PROFILE
+    return _read_tokens().get(user, {}).get("profile")
 
 
 def memory_command(args):
@@ -303,6 +317,11 @@ class Gateway(BaseHTTPRequestHandler):
             user = who(self.headers.get("Authorization"))
             if not user:
                 return self._send(401, {"error": "falta un token válido (Authorization: Bearer ...)"})
+            if path == "/v1/me" and method == "GET":
+                p = profile_of(user)
+                return self._send(200, {"user": user, "profile": p, "profile_from_account": bool(p)})
+            if path.startswith("/v1/docs/") and method == "GET":
+                return self._doc(path.rsplit("/", 1)[1])
             if path == "/v1/queries" and method == "GET":
                 last = sorted(JOBS.values(), key=lambda t: t["created"], reverse=True)[:HISTORY]
                 return self._send(200, [{"id": t["id"], "status": t["status"], "created": t["created"],
@@ -325,6 +344,21 @@ class Gateway(BaseHTTPRequestHandler):
             _log({"ts": datetime.now().isoformat(timespec="seconds"), "user": user,
                   "ip": self.headers.get("X-Forwarded-For") or self.client_address[0],
                   "method": method, "path": path, "code": self._code, "ms": round((time.time() - t0) * 1000)})
+
+    def _doc(self, doc_id):
+        """Full source document used in an answer, so the student can open and check it."""
+        stem = doc_id.split("#")[0]
+        f = CORPUS / f"{stem}.md"
+        if not stem.replace("_", "").replace("-", "").isalnum() or not f.is_file():
+            return self._send(404, {"error": "documento no encontrado"})
+        raw = f.read_text(encoding="utf-8")
+        meta, body = {}, raw
+        if raw.startswith("---\n") and "\n---\n" in raw[4:]:
+            head, body = raw[4:].split("\n---\n", 1)
+            meta = {k.strip(): v.strip() for k, v in (l.split(":", 1) for l in head.splitlines() if ":" in l)}
+        return self._send(200, {"id": stem, "title": meta.get("title", stem), "url": meta.get("url", ""),
+                                "valid_from": meta.get("valid_from"), "valid_until": meta.get("valid_until"),
+                                "profiles": meta.get("profiles", ""), "text": body.strip()})
 
     def _ticket(self, user, jid):
         """The student answers "¿Quieres que te prepare el borrador del ticket?" (accept: true/false)."""
@@ -354,6 +388,9 @@ class Gateway(BaseHTTPRequestHandler):
             date.fromisoformat(e["today"])   # ValueError -> 400
         if QUEUE.qsize() >= MAX_QUEUE:
             return self._send(429, {"error": f"cola llena ({MAX_QUEUE}); prueba más tarde"})
+        account_profile = profile_of(user)
+        if account_profile:          # signed-in student: the account's profile wins over what the page sends
+            e["profile"] = account_profile
         jid = uuid.uuid4().hex[:12]
         JOBS[jid] = {"id": jid, "status": "queued", "created": time.time(), "user": user,
                      "input": {k: e.get(k) for k in ("query", "profile", "today", "no_memory")}, "event": threading.Event()}

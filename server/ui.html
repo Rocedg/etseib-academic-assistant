@@ -98,6 +98,12 @@ dialog input{width:100%;margin:10px 0}
 .ticket textarea{min-height:180px;font:13px/1.5 var(--mono);background:var(--panel)}
 .b-mem{background:var(--ok-soft);color:var(--ok)}
 .nota{color:var(--muted);font-size:13px;margin-top:6px}
+#dlgDoc{max-width:760px}
+#docBody{max-height:60vh;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 14px;background:var(--bg);margin-top:10px}
+#docBody h3{font-size:15px;margin:14px 0 4px}
+#docBody .sec{border-radius:8px;padding:2px 8px;margin:0 -8px}
+#docBody .sec.cit{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent)}
+.fuente .meta a{color:var(--accent)}
 </style>
 </head>
 <body>
@@ -152,6 +158,13 @@ dialog input{width:100%;margin:10px 0}
   <div class="perfiles" id="opcPerfil"></div>
 </dialog>
 
+<dialog id="dlgDoc">
+  <h2 style="margin:0;font-size:17px" id="docTitle">Documento</h2>
+  <div class="nota" id="docMeta"></div>
+  <div id="docBody"></div>
+  <div class="fila" style="justify-content:flex-end"><a id="docLink" target="_blank" rel="noopener" style="color:var(--accent);font-size:13.5px">Abrir en la web oficial ↗</a><div class="grow"></div><button id="docClose">Cerrar</button></div>
+</dialog>
+
 <dialog id="dlgToken">
   <form method="dialog" id="frmToken">
     <h2 style="margin:0 0 4px;font-size:17px">Token de acceso</h2>
@@ -195,7 +208,19 @@ function askProfile() {
   $("opcPerfil").querySelectorAll("button").forEach(b => b.onclick = () => { setProfile(b.dataset.p); $("dlgPerfil").close(); $("consulta").focus(); });
   if (!$("dlgPerfil").open) $("dlgPerfil").showModal();
 }
-$("pillPerfil").onclick = askProfile;
+$("pillPerfil").onclick = () => { if (!profileLocked) askProfile(); };
+let profileLocked = false;
+async function loadAccount() {   // signed-in student: the profile comes from the account, not from the page
+  try {
+    const me = await api("GET", "/v1/me");
+    if (me.profile_from_account) {
+      profileLocked = true; setProfile(me.profile, false);
+      $("pillPerfil").textContent += " · de tu cuenta"; $("pillPerfil").title = "Perfil de tu cuenta de estudiante";
+      $("perfil").disabled = true;
+    }
+    return me;
+  } catch (e) { return null; }
+}
 $("perfil").onchange = () => setProfile($("perfil").value);
 
 async function api(method, path, body) {
@@ -309,8 +334,8 @@ function drawResult(j) {
       `<div class="fuente ${cited.has(f.n) ? "citada" : ""}" id="f${f.n}"><div class="cab"><span class="num">[${f.n}]</span>` +
       `<b>${esc(f.source)}</b><span class="meta">· ${esc(f.section)} · v${esc(f.version)}</span><span class="der">` +
       `<span class="barra" title="puntuación ${f.score}"><i style="width:${Math.round(100 * f.score / max)}%"></i></span>` +
-      `<button class="link" data-abrir="${f.n}">ver texto</button></span></div>` +
-      `${f.url ? `<div class="meta">${esc(f.url)}</div>` : ""}<pre>${esc(f.text)}</pre></div>`).join("") + `</div>`;
+      `<button class="link" data-abrir="${f.n}">ver fragmento</button><button class="link" data-doc="${esc(f.id)}" data-sec="${esc(f.section)}">abrir documento</button></span></div>` +
+      `${f.url ? `<div class="meta"><a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.url)}</a></div>` : ""}<pre>${esc(f.text)}</pre></div>`).join("") + `</div>`;
   }
 
   const dg = d.diagnosis || {}, calls = j.llm_calls || [];
@@ -335,6 +360,7 @@ function drawResult(j) {
     catch (e) { $("txtTicket").select(); }
   };
   if ($("sinMemoria")) $("sinMemoria").onclick = () => send(j.query, j.profile, j.today, true);
+  $("resultado").querySelectorAll("[data-doc]").forEach(b => b.onclick = () => openDoc(b.dataset.doc, b.dataset.sec));
   $("resultado").querySelectorAll("[data-abrir]").forEach(b => b.onclick = () => $("f" + b.dataset.abrir).classList.toggle("abierta"));
   $("resultado").querySelectorAll("sup.cita").forEach(s => s.onclick = () => {
     const f = $("f" + s.dataset.n); if (!f) return;
@@ -342,6 +368,26 @@ function drawResult(j) {
     setTimeout(() => f.classList.remove("foco"), 1500);
   });
 }
+
+// ---- abrir el documento fuente completo, con la sección citada resaltada ----
+async function openDoc(id, section) {
+  try {
+    const d = await api("GET", "/v1/docs/" + encodeURIComponent(id.split("#")[0]));
+    $("docTitle").textContent = d.title;
+    $("docMeta").textContent = `Vigente del ${d.valid_from || "?"} al ${d.valid_until || "—"}` + (d.profiles ? ` · perfiles: ${d.profiles}` : "");
+    $("docLink").href = d.url || "#"; $("docLink").classList.toggle("oculto", !d.url);
+    const parts = d.text.split(/\n(?=## )/);
+    $("docBody").innerHTML = parts.map(part => {
+      const lines = part.split("\n"), head = lines[0].startsWith("## ") ? lines.shift().slice(3) : null;
+      const cit = head && section && head.trim() === section.trim();
+      return `<div class="sec ${cit ? "cit" : ""}">${head ? `<h3>${esc(head)}</h3>` : ""}` +
+             lines.filter(l => l.trim()).map(l => `<p>${esc(l)}</p>`).join("") + `</div>`;
+    }).join("");
+    $("dlgDoc").showModal();
+    const c = $("docBody").querySelector(".cit"); if (c) c.scrollIntoView({block: "center"});
+  } catch (e) { alertBox(e.message); }
+}
+$("docClose").onclick = () => $("dlgDoc").close();
 
 async function follow(id) {
   clearTimeout(timer); current = id; loadHistory();
@@ -388,8 +434,13 @@ setProfile(savedProfile === "none" ? "" : savedProfile, false);
 
 (async () => {
   await health(); setInterval(health, 15000);
-  if (authRequired && !token) { askToken(); $("dlgToken").addEventListener("close", () => { if (!savedProfile) askProfile(); }, {once: true}); return; }
-  if (!savedProfile) askProfile();
+  if (authRequired && !token) {
+    askToken();
+    $("dlgToken").addEventListener("close", async () => { await loadAccount(); if (!profileLocked && !savedProfile) askProfile(); }, {once: true});
+    return;
+  }
+  await loadAccount();
+  if (!profileLocked && !savedProfile) askProfile();
   loadHistory();
   // if the tab was closed while a query was running, the server finished it: pick it up again
   const pending = store.get("assistant_pending");
