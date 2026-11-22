@@ -140,6 +140,8 @@ dialog input{width:100%;margin:10px 0}
           </select></label>
         <label title="Fecha que el asistente toma como 'hoy' para calcular si un plazo está abierto">Fecha simulada
           <input type="date" id="hoy"></label>
+        <label title="Sin supervisor: la respuesta del agente se muestra tal cual, sin reglas ni verificación final (para probar el modelo)">
+          <input type="checkbox" id="supervisor" checked> Supervisor</label>
         <div class="grow"></div>
         <button class="primary" id="enviar">Preguntar</button>
       </div>
@@ -339,8 +341,8 @@ function drawResult(j) {
     h += `<div class="nota">Ya se respondió una pregunta equivalente («${esc(m.original_query)}») y el supervisor la aprobó. ` +
          `Ahorro: unos ${Math.round(m.latency_saved_s)} s de modelo. <button class="link" id="sinMemoria">¿No es lo que buscabas? Pregunta al modelo de nuevo</button></div>`;
   } else if (r.action === "answer") {
-    const ok = (d.supervisor || {}).decision === "answer";
-    h += `<span class="badge ${ok ? "b-ok" : "b-warn"}">${ok ? "Respuesta verificada" : "Respuesta con advertencia"}</span>`;
+    const dec = (d.supervisor || {}).decision, ok = dec === "answer";
+    h += `<span class="badge ${ok ? "b-ok" : "b-warn"}">${ok ? "Respuesta verificada" : dec === "off" ? "Sin verificar · supervisor desactivado" : "Respuesta con advertencia"}</span>`;
     h += `<div class="respuesta">${withCitations(r.answer)}</div>`;
     if (r.schedule) h += scheduleHtml(r.schedule, r.next_actions || []);
     else if ((r.next_actions || []).length) h += `<h2 style="margin-top:14px">Siguientes pasos</h2><ul class="lista">${r.next_actions.map(a => `<li>${withCitations(a)}</li>`).join("")}</ul>`;
@@ -480,7 +482,8 @@ async function send(query, profile, today, noMemory) {
   if (authRequired && !token) return askToken();
   $("enviar").disabled = true;
   try {
-    const j = await api("POST", "/v1/queries", {query, profile: profile || null, today: today || null, no_memory: !!noMemory});
+    const j = await api("POST", "/v1/queries", {query, profile: profile || null, today: today || null, no_memory: !!noMemory,
+                                                   no_supervisor: !$("supervisor").checked});
     follow(j.id);
   } catch (e) {
     $("enviar").disabled = false;

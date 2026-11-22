@@ -226,7 +226,8 @@ def worker():
             inp = j["input"]
             today = date.fromisoformat(inp.get("today") or date.today().isoformat())
             trace = PIPE["handle"](inp["query"], PIPE["index"], PIPE["faq"], today, inp.get("profile"),
-                                   memory=PIPE["memory"], use_memory=not inp.get("no_memory"))
+                                   memory=PIPE["memory"], use_memory=not inp.get("no_memory"),
+                                   use_supervisor=not inp.get("no_supervisor"))
             if "retrieved_view" in trace:   # answer from the memory: show the sources it was based on
                 j["retrieved"] = trace["retrieved_view"]
             j.update(status="done", result=trace["output"], latency_s=trace["latency_s"],
@@ -423,7 +424,7 @@ class Gateway(BaseHTTPRequestHandler):
             e["profile"] = account_profile
         jid = uuid.uuid4().hex[:12]
         JOBS[jid] = {"id": jid, "status": "queued", "created": time.time(), "user": user,
-                     "input": {k: e.get(k) for k in ("query", "profile", "today", "no_memory")}, "event": threading.Event()}
+                     "input": {k: e.get(k) for k in ("query", "profile", "today", "no_memory", "no_supervisor")}, "event": threading.Event()}
         QUEUE.put(jid)
         if wait:
             JOBS[jid]["event"].wait()

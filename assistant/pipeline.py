@@ -25,7 +25,7 @@ def fragments_view(fragments, today):
 
 
 def handle_query(query: str, indice, faq: list[dict], today: date, profile: str | None = None,
-                 memory=None, use_memory: bool = True) -> dict:
+                 memory=None, use_memory: bool = True, use_supervisor: bool = True) -> dict:
     traza, t0 = {"query": query, "today": today.isoformat()}, time.time()
 
     if memory is not None and use_memory:
@@ -70,7 +70,10 @@ def handle_query(query: str, indice, faq: list[dict], today: date, profile: str 
         traza["retrieved"] = [(f.id, round(s, 3)) for f, s in fragments]
         resp = A.answer(route, query, fragments, diag, today) if fragments else {"answer": "", "citations": [],
                                                                          "next_actions": [], "warnings": []}
-        decision, reasons = A.supervise(resp, fragments, today, indice.threshold)
+        if use_supervisor:
+            decision, reasons = A.supervise(resp, fragments, today, indice.threshold)
+        else:   # pruebas del modelo: respuesta tal cual la redacta el agente, sin reglas ni verificación
+            decision, reasons = "off", []
         traza["supervisor"] = {"decision": decision, "reasons": reasons}
         if decision == "escalate":
             output = _escalate(query, diag, fragments, reasons)
