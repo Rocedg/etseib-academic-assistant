@@ -60,8 +60,10 @@ def embed(textos: list[str]) -> list[list[float]] | None:
     """Embeddings multilingües vía Ollama (p. ej. qwen3-embedding:0.6b). None = solo búsqueda léxica."""
     if BACKEND != "ollama" or not EMBEDDING_MODEL:
         return None
-    r = _post(f"{OLLAMA_URL}/api/embed", {"model": EMBEDDING_MODEL, "input": textos})
-    return r["embeddings"]
+    out = []   # por lotes: en CPU una sola llamada con todo el corpus pasa del TIMEOUT
+    for i in range(0, len(textos), 16):
+        out += _post(f"{OLLAMA_URL}/api/embed", {"model": EMBEDDING_MODEL, "input": textos[i:i + 16]})["embeddings"]
+    return out
 
 
 def _mock(task, user):
