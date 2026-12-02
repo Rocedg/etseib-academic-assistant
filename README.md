@@ -1,6 +1,10 @@
 # ETSEIB academic assistant
 
-Prototype of an agentic assistant for ETSEIB academic queries. It uses a toy fictional corpus and question bank to demonstrate retrieval-augmented answers, citations, deterministic deadline handling, supervision, and escalation. It is **not** the final proof of concept.
+Prototype of an agentic assistant for ETSEIB academic queries: retrieval-augmented answers with citations, deterministic deadline handling, supervision, and escalation. `data/corpus/` holds the real 20-document corpus (the earlier toy corpus is in `data/corpus_ficticio/`).
+
+## Extended test bench (Entrega 5)
+
+`bench/` measures retrieval recall@k, supervisor reliability with seeded errors, per-stage latency and tokens, and the effect of each deterministic rule. To run it overnight on the Ollama machine: `powershell -ExecutionPolicy Bypass -File bench\noche.ps1`. Instructions are in [bench/README.md](bench/README.md); the E4 and E5 settings are switches in `assistant/config.py`.
 
 ## Run in mock mode
 
@@ -31,7 +35,8 @@ One always-on laptop runs Ollama and the pipeline; anyone opens its HTTPS URL in
 ## Layout
 
 - `assistant/`: Python modules for diagnosis, retrieval, agents, and supervision
-- `data/`: Spanish toy corpus, FAQ, and question bank
+- `data/`: real corpus, toy corpus, FAQ, and the small question bank used by `evaluate.py`
+- `bench/`: extended test bench, overnight scripts and grading tools
 - `main.py`, `evaluate.py`, `demo.py`: CLI entry points
 - `scripts/classroom/`: Ubuntu and Windows Ollama test scripts
 - `server/`: remote gateway, web UI and Windows setup script for the server laptop

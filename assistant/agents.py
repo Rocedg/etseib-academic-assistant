@@ -4,6 +4,8 @@ import os
 import re
 from datetime import date
 
+from . import config as C
+from . import rules as R
 from .llm import llm_json
 
 SMALL_MODEL = os.getenv("LLM_SMALL_MODEL") or None  # diagnosticador y supervisor; None = el principal
@@ -11,7 +13,7 @@ SMALL_MODEL = os.getenv("LLM_SMALL_MODEL") or None  # diagnosticador y superviso
 # ---------- Diagnosticador ----------
 DIAG_SCHEMA = {"type": "object", "required": ["domain", "tipo", "language", "profile", "missing_data", "subqueries"], "properties": {
     "domain": {"enum": ["enrollment", "learning_agreement", "schedule", "documental"]},
-    "tipo": {"enum": ["informational", "guided_task", "incident", "human_support"]},
+    "tipo": {"enum": ["informational", "guided_task", "incident", "human_support", "out_of_scope"]},
     "language": {"enum": ["ca", "es", "en"]},
     "profile": {"enum": ["grado", "master", "doctorado", "movilidad_entrante", "movilidad_saliente", None]},
     "missing_data": {"type": "array", "items": {"type": "string"}},
@@ -26,8 +28,28 @@ domain = schedule si pide que le propongas o compares horarios o grupos.
 Si la consulta junta varias preguntas distintas, sepáralas en subqueries (máximo 3); si es una sola, deja la lista vacía."""
 
 
+# E5 (Tabla 25 de la E4): el diagnóstico derivaba preguntas informativas (24 de 62) y pedía datos que ya tenía.
+DIAG_SYSTEM_E5 = """Eres el diagnosticador de un asistente académico de la ETSEIB. Clasifica la consulta; no la respondas.
+tipo:
+- informational: cualquier pregunta sobre normativa, plazos, trámites, requisitos o calendario, aunque esté en primera
+  persona ("¿puedo darme de baja?", "¿cómo me apunto a la reevaluación?"). Es el valor por defecto.
+- guided_task: quiere que le guíes paso a paso en un trámite.
+- human_support: SOLO si pide expresamente hablar con una persona, presentar una queja o un recurso, o pide que la
+  universidad decida sobre su caso individual (una excepción, una sanción, aprobarle algo).
+- incident: un problema con su expediente o con una aplicación que la normativa no resuelve.
+- out_of_scope: no es una consulta académica de la ETSEIB (comida, ocio, compras, consejos personales).
+profile: el perfil declarado si lo hay; si no, solo si la consulta lo dice. No lo deduzcas.
+missing_data: déjalo vacío salvo que, sin ese dato, la pregunta tenga respuestas distintas e incompatibles
+(p. ej. "¿cuándo es la matrícula?" sin decir el cuatrimestre). Nunca pidas el perfil si ya está declarado.
+Escribe cada dato que falte como lo entendería un estudiante ("cuatrimestre", "titulación"), nunca con nombres internos.
+domain: enrollment (matrícula, bajas, renuncias, normativa académica), learning_agreement (movilidad, Erasmus),
+schedule (proponer o comparar horarios o grupos), documental (calendario académico, TFG/TFM, evaluación, reconocimientos).
+Si la consulta junta varias preguntas distintas, sepáralas en subqueries (máximo 3); si es una sola, deja la lista vacía."""
+
+
 def diagnose(query: str, profile: str | None) -> dict:
-    return llm_json(DIAG_SYSTEM, f"Perfil declarado: {profile}\nConsulta: {query}", DIAG_SCHEMA,
+    system = DIAG_SYSTEM_E5 if C.get("DIAG_PROMPT") == "e5" else DIAG_SYSTEM
+    return llm_json(system, f"Perfil declarado: {profile}\nConsulta: {query}", DIAG_SCHEMA,
                     model=SMALL_MODEL, task="diagnostician")
 
 
@@ -55,6 +77,8 @@ AGENTS = {"enrollment": "Matrícula", "learning_agreement": "Learning Agreement"
 def coordinate(diag: dict) -> str:
     if diag["tipo"] in ("human_support", "incident"):
         return "escalate"
+    if diag["tipo"] == "out_of_scope":
+        return "out_of_scope"
     # A missing profile alone does not block an answer: retrieval then searches every profile and the
     # pipeline warns which profile the sources apply to. Only other missing data asks for clarification.
     if [m for m in diag["missing_data"] if m != "profile"]:
@@ -72,7 +96,8 @@ def find_faq(query: str, faq: list[dict]) -> dict | None:
     return None
 
 
-MISSING_ES = {"profile": "tu perfil (grado, máster, doctorado o movilidad)"}
+MISSING_ES = {"profile": "tu perfil (grado, máster, doctorado o movilidad)",
+              "max_eccts_optional": "si tienes asignaturas repetidas"}   # nombre interno visto en el banco de la E4
 
 
 def clarify_question(missing: list[str]) -> str:
@@ -94,7 +119,10 @@ def annotate_deadlines(text: str, today: date) -> str:
     def sub(m):
         start, end = date.fromisoformat(m.group(1)), date.fromisoformat(m.group(2))
         return f"{m.group(0)} [{deadline_status(start, end, today)}]"
-    return re.sub(r"(\d{4}-\d{2}-\d{2}) a (\d{4}-\d{2}-\d{2})", sub, text)
+    text = re.sub(r"(\d{4}-\d{2}-\d{2}) a (\d{4}-\d{2}-\d{2})", sub, text)
+    if "plazos" in C.active_rules():   # E5: «hasta el», «desde el» y fechas sueltas (P69)
+        text = R.annotate_extra_dates(text, today)
+    return text
 
 
 # ---------- Agente especializado ----------
@@ -107,14 +135,20 @@ AGENT_SYSTEM = """Eres el agente de {name} del asistente académico de la ETSEIB
 Perfil del estudiante: {profile}. Si no se conoce, di a qué perfil se aplica la información.
 Responde SOLO con la información de los fragmentos numerados. Cita cada dato con [n].
 Si los fragmentos no contienen la respuesta, dilo explícitamente y no la inventes.
-Distingue lo que recomiendas de lo que decide la universidad. Responde en {language}."""
+Distingue lo que recomiendas de lo que decide la universidad. Responde en {language}.{limit}"""
+
+LANGUAGE_NAMES = {"es": "castellano", "ca": "catalán", "en": "inglés"}
 
 
 def answer(agent: str, query: str, fragments, diag: dict, today: date) -> dict:
     context = "\n\n".join(f"[{n}] ({f.source}, {f.section}, versión {f.version})\n{annotate_deadlines(f.text, today)}"
                            for n, (f, _) in enumerate(fragments, 1))
-    system = AGENT_SYSTEM.format(name=AGENTS[agent], today=today.isoformat(), language=diag["language"],
-                                 profile=diag["profile"] or "no indicado")
+    words = C.get_int("ANSWER_MAX_WORDS")
+    system = AGENT_SYSTEM.format(name=AGENTS[agent], today=today.isoformat(),
+                                 language=LANGUAGE_NAMES.get(diag["language"], diag["language"])
+                                 if "idioma" in C.active_rules() else diag["language"],
+                                 profile=diag["profile"] or "no indicado",
+                                 limit=f"\nResponde en {words} palabras como máximo." if words > 0 else "")
     return llm_json(system, f"Fragmentos:\n{context}\n\nConsulta: {query}", AGENT_SCHEMA, task="agent")
 
 
@@ -137,8 +171,9 @@ def supervise(response: dict, fragments, today: date, threshold: float) -> tuple
         reasons.append("source no is_valid")
     if reasons:
         return "escalate", reasons
-    # Verificación con LLM (faithfulness)
-    ctx = "\n".join(f"[{n}] {f.text}" for n, (f, _) in enumerate(fragments, 1))
+    # Verificación con LLM (faithfulness). E5: solo lee los fragmentos citados (menos tokens, menos tiempo).
+    cited = set(response["citations"]) if C.get("SUPERVISOR_CITED_ONLY") == "1" else None
+    ctx = "\n".join(f"[{n}] {f.text}" for n, (f, _) in enumerate(fragments, 1) if cited is None or n in cited)
     v = llm_json(SUPERVISOR_SYSTEM, f"Fragmentos:\n{ctx}\n\nRespuesta:\n{json.dumps(response, ensure_ascii=False)}",
                  SUPERVISOR_SCHEMA, model=SMALL_MODEL, task="supervisor")
     if not v["soportada"]:

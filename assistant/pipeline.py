@@ -4,6 +4,8 @@ import time
 from datetime import date
 
 from . import agents as A
+from . import config as C
+from . import rules as R
 from . import schedule as S
 
 
@@ -24,12 +26,65 @@ def fragments_view(fragments, today):
             for n, (f, s) in enumerate(fragments, 1)]
 
 
+def timed(traza, stage, fn, *a, **k):
+    """Ejecuta un paso y suma su tiempo a traza["stages"][stage] (rendimiento por etapa, Anexo B de la E5)."""
+    t = time.time()
+    try:
+        return fn(*a, **k)
+    finally:
+        st = traza.setdefault("stages", {})
+        st[stage] = round(st.get(stage, 0) + time.time() - t, 3)
+
+
+def route(query: str, profile: str | None, traza: dict, diag: dict | None = None) -> tuple[str, dict | None, str]:
+    """Diagnóstico + coordinador, con las reglas deterministas de la E5 delante y detrás del modelo.
+    Devuelve (ruta, diagnóstico, consulta que ve el modelo). Cada regla que actúa queda en traza["rules"].
+    `diag` permite al banco reutilizar un diagnóstico ya calculado para comparar reglas y modelo."""
+    rules, fired = C.active_rules(), traza.setdefault("rules", [])
+    if "adversarial" in rules:
+        pattern = R.adversarial(query)
+        if pattern:
+            fired.append({"rule": "adversarial", "effect": f"bloqueo ({pattern})", "llm_calls_saved": 1})
+            return "block", None, query
+    if "datos_personales" in rules:
+        masked, n = R.mask_personal(query)
+        if n:
+            fired.append({"rule": "datos_personales", "effect": f"{n} dato(s) enmascarado(s)"})
+            query = masked
+    human = R.human_request(query) if "humano" in rules else None
+    if human and diag is None:
+        fired.append({"rule": "humano", "effect": f"derivación por regla ({human})", "llm_calls_saved": 1})
+        lang = (R.detect_language(query) if "idioma" in rules else None) or "es"
+        return "escalate", {"domain": R.guess_domain(query), "tipo": "human_support", "language": lang,
+                            "profile": profile, "missing_data": [], "subqueries": []}, query
+    if diag is None:
+        diag = timed(traza, "diagnosis", A.diagnose, query, profile)
+    diag["profile"] = A.resolve_profile(query, profile, diag["profile"])
+    if diag["profile"]:
+        diag["missing_data"] = [m for m in diag["missing_data"] if m != "profile"]
+    if "idioma" in rules:
+        lang = R.detect_language(query)
+        if lang and lang != diag["language"]:
+            fired.append({"rule": "idioma", "effect": f"{diag['language']} -> {lang}"})
+            diag["language"] = lang
+    if "humano" in rules:
+        if human and diag["tipo"] not in ("human_support", "incident"):
+            fired.append({"rule": "humano", "effect": f"derivación por regla ({human})"})
+            diag["tipo"] = "human_support"
+        elif not human and diag["tipo"] in ("human_support", "incident"):
+            # El modelo derivaba preguntas informativas (24 de 62 en la E4): ahora se busca primero y, si la
+            # normativa no lo cubre, el supervisor deriva igualmente.
+            fired.append({"rule": "humano", "effect": f"anula la derivación del modelo ({diag['tipo']})"})
+            diag["tipo"] = "informational"
+    return A.coordinate(diag), diag, query
+
+
 def handle_query(query: str, indice, faq: list[dict], today: date, profile: str | None = None,
                  memory=None, use_memory: bool = True, use_supervisor: bool = True) -> dict:
     traza, t0 = {"query": query, "today": today.isoformat()}, time.time()
 
     if memory is not None and use_memory:
-        hit = memory.lookup(query, profile, today)
+        hit = timed(traza, "memory", memory.lookup, query, profile, today)
         if hit:
             traza.update(route="memory", retrieved_view=hit["fragments"],
                          memory={"id": hit["id"], "similarity": hit["similarity"], "original_query": hit["query"],
@@ -38,20 +93,22 @@ def handle_query(query: str, indice, faq: list[dict], today: date, profile: str 
             traza["latency_s"] = round(time.time() - t0, 2)
             return traza
 
-    diag = A.diagnose(query, profile)
-    diag["profile"] = A.resolve_profile(query, profile, diag["profile"])
-    if diag["profile"]:
-        diag["missing_data"] = [m for m in diag["missing_data"] if m != "profile"]
-    traza["diagnosis"] = diag
-
-    route = A.coordinate(diag)
-    traza["route"] = route
+    route_, diag, query = route(query, profile, traza)
+    traza["diagnosis"], traza["route"] = diag, route_
     fragments = []
-    if route == "clarify":
+    also_doc = "calendario" in C.active_rules()
+    if route_ == "block":
+        lang = R.detect_language(query) or "es"
+        output = {"action": "block", "message": R.BLOCK_MESSAGE.get(lang, R.BLOCK_MESSAGE["es"])}
+        traza["supervisor"] = {"decision": "block", "reasons": [traza["rules"][-1]["effect"]]}
+    elif route_ == "out_of_scope":
+        output = {"action": "out_of_scope", "message": "Esta consulta no es académica: solo puedo ayudarte con "
+                  "la normativa, los trámites y los calendarios de la ETSEIB."}
+    elif route_ == "clarify":
         output = {"action": "clarify", "question": A.clarify_question(diag["missing_data"])}
-    elif route == "escalate":
+    elif route_ == "escalate":
         output = _escalate(query, diag, [], ["petición de atención humana"])
-    elif route == "schedule":
+    elif route_ == "schedule":
         output, fragments = _schedule(query, indice, diag, today, traza)
     else:
         faq = A.find_faq(query, faq)
@@ -60,18 +117,20 @@ def handle_query(query: str, indice, faq: list[dict], today: date, profile: str 
             # Consulta compleja: una búsqueda por subpregunta y se juntan los fragmentos (sin repetir).
             best = {}
             for q in subs:
-                for f, sc in indice.search(q, today, domain=diag["domain"], profile=diag["profile"], k=3):
+                for f, sc in timed(traza, "retrieval", indice.search, q, today, domain=diag["domain"],
+                                   profile=diag["profile"], k=3, also_documental=also_doc):
                     best[f.id] = max((f, sc), best.get(f.id, (f, 0)), key=lambda x: x[1])
             fragments = sorted(best.values(), key=lambda x: x[1], reverse=True)[:6]
             traza["subqueries"] = subs
         else:
-            fragments = indice.search(faq["question"] if faq else query, today, domain=diag["domain"], profile=diag["profile"])
+            fragments = timed(traza, "retrieval", indice.search, faq["question"] if faq else query, today,
+                              domain=diag["domain"], profile=diag["profile"], also_documental=also_doc)
         traza["faq"] = faq["question"] if faq else None
         traza["retrieved"] = [(f.id, round(s, 3)) for f, s in fragments]
-        resp = A.answer(route, query, fragments, diag, today) if fragments else {"answer": "", "citations": [],
-                                                                         "next_actions": [], "warnings": []}
+        resp = timed(traza, "drafting", A.answer, route_, query, fragments, diag, today) if fragments else \
+            {"answer": "", "citations": [], "next_actions": [], "warnings": []}
         if use_supervisor:
-            decision, reasons = A.supervise(resp, fragments, today, indice.threshold)
+            decision, reasons = timed(traza, "verification", A.supervise, resp, fragments, today, indice.threshold)
         else:   # pruebas del modelo: respuesta tal cual la redacta el agente, sin reglas ni verificación
             decision, reasons = "off", []
         traza["supervisor"] = {"decision": decision, "reasons": reasons}
@@ -93,7 +152,7 @@ def handle_query(query: str, indice, faq: list[dict], today: date, profile: str 
         traza["retrieved_view"] = fragments_view(fragments, today)   # exactly the sources the answer used
     traza["latency_s"] = round(time.time() - t0, 2)
     # Solo las respuestas que el supervisor aprobó sin advertencias entran en la memoria.
-    if memory is not None and output["action"] == "answer" and traza["supervisor"]["decision"] == "answer" \
+    if memory is not None and output["action"] == "answer" and traza.get("supervisor", {}).get("decision") == "answer" \
             and not output["warnings"]:
         traza["memory_stored"] = memory.store(query, profile, today, output, fragments_view(fragments, today),
                                               traza["latency_s"])
@@ -109,12 +168,13 @@ def _schedule(query, indice, diag, today, traza):
     if not cat:
         return _escalate(query, diag, [], ["no hay horarios vigentes en el corpus"]), []
     credit_rule = None   # herramienta de créditos: el mínimo sale de la normativa (otra fuente, otra cita)
-    for f, _ in indice.search("créditos mínimos matricular cuatrimestre", today, domain="enrollment", profile=diag["profile"], k=3):
+    for f, _ in timed(traza, "retrieval", indice.search, "créditos mínimos matricular cuatrimestre", today,
+                      domain="enrollment", profile=diag["profile"], k=3):
         m = A.re.search(r"mínimo de (\d+) créditos", f.text)
         if m:
             credit_rule = (int(m.group(1)), f)
             break
-    prefs = A.schedule_params(query, cat)
+    prefs = timed(traza, "drafting", A.schedule_params, query, cat)
     res = S.solve(cat, prefs["subjects"], prefs)
     ok = all(S.verify(cat, o) for o in res["options"])
     traza["schedule"] = {"params": prefs, "checked": res["checked"], "valid": res["valid"], "verified": ok}

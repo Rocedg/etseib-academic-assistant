@@ -21,3 +21,7 @@ models/
 Thumbs.db
 corpus_fuentes/
 corpus_fuentes_txt/
+
+# Embeddings cache and bench output
+data/.cache/
+bench/resultados/

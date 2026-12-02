@@ -352,6 +352,8 @@ function drawResult(j) {
         (account ? `<button class="primary" data-perfil="__cuenta">Usar el de mi cuenta</button>` : "") +
         PROFILES.map(([v, n]) => `<button data-perfil="${v}">${n}</button>`).join("") + `</div></div>`;
     }
+  } else if (r.action === "block" || r.action === "out_of_scope") {
+    h += `<span class="badge b-info">${r.action === "block" ? "No puedo hacerlo" : "Fuera de ámbito"}</span><div class="respuesta">${esc(r.message)}</div>`;
   } else if (r.action === "clarify") {
     h += `<span class="badge b-info">Pide aclaración</span><div class="respuesta">${esc(r.question)}</div>`;
   } else if (r.action === "escalate") {
