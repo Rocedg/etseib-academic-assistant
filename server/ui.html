@@ -342,6 +342,77 @@ h3.sub{display:flex;align-items:center;gap:8px;font-size:15px;margin:20px 0 8px}
 @keyframes flota{0%,100%{translate:0 0}25%{translate:6px -10px}50%{translate:-4px -18px}75%{translate:-8px -6px}}
 @media (max-width:1150px){.nube{display:none}}
 .chat-col.vacia .inicio,.chat-col.vacia .composer,.chat-col.vacia #sugerencias{position:relative;z-index:2}
+
+/* ===== extras: escritura, voz, plazos, seguimiento, estadísticas, presentación ===== */
+.escribe .resto{opacity:0;transform:translateY(6px)}
+.resto{transition:opacity .45s ease,transform .45s ease}
+.cursor{display:inline-block;width:.55em;height:1.05em;vertical-align:-.15em;margin-left:2px;border-radius:2px;background:linear-gradient(#4a9cff,#9b7bff);animation:parpadea .8s steps(2) infinite}
+@keyframes parpadea{50%{opacity:0}}
+#btnVoz{width:42px;height:42px;padding:0;border-radius:50%;display:grid;place-items:center;flex:none;font-size:18px;border:none;background:transparent;color:var(--muted)}
+#btnVoz:hover{background:var(--hover);color:var(--ink)}
+#btnVoz.escuchando{background:#e8453c;color:#fff;animation:escucha 1.2s ease-in-out infinite}
+@keyframes escucha{0%,100%{box-shadow:0 0 0 0 rgba(232,69,60,.5)}50%{box-shadow:0 0 0 12px rgba(232,69,60,0)}}
+.acciones button.hablando{color:var(--accent);background:var(--accent-soft);animation:late 1.2s infinite}
+/* línea de tiempo de plazos */
+.plazos{margin-top:18px;border-radius:20px;background:var(--chip);padding:16px 18px 12px}
+.plazos .pt{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600}
+.plazos .pt button{margin-left:auto;font-size:12.5px;border-radius:99px;padding:5px 12px;background:var(--panel)}
+.tl{position:relative;height:118px;margin:6px 24px 0}
+.tl .eje{position:absolute;left:0;right:0;top:58px;height:4px;border-radius:4px;background:linear-gradient(90deg,var(--past-soft),color-mix(in srgb,var(--ok) 35%,transparent))}
+.tl .hoy{position:absolute;top:40px;height:40px;width:2px;background:var(--accent);transform:translateX(-1px)}
+.tl .hoy span{position:absolute;top:-20px;left:50%;transform:translateX(-50%);font-size:11px;font-weight:700;color:var(--accent);white-space:nowrap;background:var(--accent-soft);padding:0 7px;border-radius:99px}
+.tl .hito{position:absolute;top:50px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;border:none;background:none;padding:0;cursor:pointer}
+.tl .hito .p{width:20px;height:20px;border-radius:50%;background:var(--ok);border:4px solid var(--chip);box-shadow:0 0 0 2px var(--ok);transition:transform .15s}
+.tl .hito.pasado .p{background:var(--past);box-shadow:0 0 0 2px var(--past)}
+.tl .hito:hover .p{transform:scale(1.25)}
+.tl .hito .l{position:absolute;white-space:nowrap;font-size:11.5px;font-weight:600;color:var(--ink);top:26px}
+.tl .hito.arriba .l{top:-34px}
+.tl .hito.pasado .l{color:var(--past)}
+.tl .hito .l small{display:block;font-weight:400;color:var(--muted);font-size:10.5px;text-align:center}
+.plazos .ayuda{font-size:12px;color:var(--muted);text-align:center;margin-top:2px}
+/* preguntas de seguimiento */
+.seguir{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.seguir button{border-radius:99px;padding:7px 15px;font-size:13.5px;background:transparent;border:1px solid var(--line);color:var(--ink)}
+.seguir button:hover{background:var(--accent-soft);border-color:var(--accent)}
+.seguir button::before{content:"↳ ";color:var(--accent)}
+/* selector de idioma */
+.idiomas{display:flex;gap:4px;margin-left:auto}
+.idiomas button{border:none;padding:2px 8px;border-radius:99px;font-size:12px;background:transparent;color:var(--muted)}
+.idiomas button.sel{background:var(--accent);color:#0b1220;font-weight:700}
+/* estadísticas */
+#dlgStats{max-width:980px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:14px}
+.kpi{background:var(--chip);border-radius:18px;padding:14px 16px}
+.kpi b{display:block;font-size:30px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.kpi span{font-size:12.5px;color:var(--muted)}
+.graficos{display:grid;grid-template-columns:1fr 1.3fr;gap:12px;margin-top:12px}
+.graf{background:var(--chip);border-radius:18px;padding:14px 16px}
+.graf h3{margin:0 0 10px;font-size:13.5px;font-weight:600}
+.donut{width:150px;height:150px;border-radius:50%;position:relative;flex:none}
+.donut::after{content:"";position:absolute;inset:26px;border-radius:50%;background:var(--chip)}
+.donut b{position:absolute;inset:0;display:grid;place-items:center;z-index:1;font-size:22px}
+.leyenda2{display:flex;flex-direction:column;gap:6px;font-size:13px}
+.leyenda2 i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:7px}
+.barras{display:flex;flex-direction:column;gap:9px}
+.barras .f{display:grid;grid-template-columns:110px 1fr 54px;gap:10px;align-items:center;font-size:12.5px}
+.barras .b{height:12px;border-radius:6px;background:var(--panel);overflow:hidden}
+.barras .b i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,#4a9cff,#2ec4a6);transform-origin:left;animation:crece .9s ease-out both}
+@keyframes crece{from{transform:scaleX(0)}}
+.columnas{display:flex;align-items:flex-end;gap:4px;height:120px;padding-top:6px}
+.columnas i{flex:1;border-radius:5px 5px 2px 2px;background:linear-gradient(#9b7bff,#4a9cff);min-height:3px;transform-origin:bottom;animation:sube .8s ease-out both}
+@keyframes sube{from{transform:scaleY(0)}}
+@media (max-width:760px){.kpis{grid-template-columns:repeat(2,1fr)}.graficos{grid-template-columns:1fr}}
+/* modo presentación */
+body.presentacion aside.lateral,body.presentacion aside.tecnico{display:none!important}
+
+body.presentacion .hilo,body.presentacion .caja,body.presentacion .inicio{max-width:1050px}
+body.presentacion .respuesta{font-size:21px}
+body.presentacion .yo{font-size:19px}
+body.presentacion .inicio h2{font-size:58px}
+body.presentacion .caja textarea{font-size:20px}
+body.presentacion #btnHistorial,body.presentacion .titulo-min{display:none!important}
+#salirPres{position:fixed;top:12px;right:14px;z-index:30;border-radius:99px;font-size:13px;display:none;background:var(--panel)}
+body.presentacion #salirPres{display:block}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -354,15 +425,20 @@ h3.sub{display:flex;align-items:center;gap:8px;font-size:15px;margin:20px 0 8px}
     <button class="icono" id="btnColapsar" title="Ocultar el menú" aria-label="Ocultar el menú">⇤</button>
   </div>
   <nav class="menu">
-    <button class="item fuerte" id="nuevaConv"><span class="ic">✎</span>Nueva conversación</button>
-    <button class="item" id="btnPerfilMenu"><span class="ic">🎓</span>Qué estudio</button>
-    <label class="item" title="Panel con las etapas, los tiempos, la fecha simulada, las fuentes y la traza de cada consulta"><span class="ic">🔍</span>Vista técnica
+    <button class="item fuerte" id="nuevaConv"><span class="ic">✎</span><span data-i18n="nueva">Nueva conversación</span></button>
+    <button class="item" id="btnPerfilMenu"><span class="ic">🎓</span><span data-i18n="estudio">Qué estudio</span></button>
+    <label class="item" title="Panel con las etapas, los tiempos, la fecha simulada, las fuentes y la traza de cada consulta"><span class="ic">🔍</span><span data-i18n="tecnica">Vista técnica</span>
       <span class="interruptor"><input type="checkbox" id="vistaTecnica"></span></label>
-    <button class="item solo-tec" id="btnDocsMenu"><span class="ic">📚</span>Documentos</button>
+    <button class="item solo-tec" id="btnDocsMenu"><span class="ic">📚</span><span data-i18n="documentos">Documentos</span></button>
+    <button class="item" id="btnStats"><span class="ic">📊</span><span data-i18n="stats">Estadísticas</span></button>
+    <button class="item" id="btnPres"><span class="ic">📽️</span><span data-i18n="pres">Modo presentación</span></button>
+    <button class="item" id="btnExport"><span class="ic">⬇️</span><span data-i18n="export">Exportar conversación</span></button>
     <button class="item" id="btnTema"><span class="ic">🌙</span>Modo oscuro</button>
-    <button class="item" id="btnToken"><span class="ic">🔑</span>Token de acceso</button>
+    <div class="item" style="cursor:default"><span class="ic">🌐</span><span data-i18n="idioma">Idioma</span>
+      <span class="idiomas" id="idiomas"><button data-l="es">ES</button><button data-l="ca">CA</button><button data-l="en">EN</button></span></div>
+    <button class="item" id="btnToken"><span class="ic">🔑</span><span data-i18n="token">Token de acceso</span></button>
   </nav>
-  <h2>Recientes</h2>
+  <h2 data-i18n="recientes">Recientes</h2>
   <ul id="historial"><li class="vacio">Todavía no hay consultas</li></ul>
   <div class="perfil-pie">
     <span class="solo-tec" id="estado"><span class="dot"></span><span>Conectando…</span></span>
@@ -379,9 +455,10 @@ h3.sub{display:flex;align-items:center;gap:8px;font-size:15px;margin:20px 0 8px}
   <div class="composer">
     <div class="caja">
       <textarea id="consulta" rows="1" aria-label="Tu pregunta" placeholder="Pregunta a ETSEIB Solve"></textarea>
+      <button id="btnVoz" title="Preguntar por voz" aria-label="Preguntar por voz">🎤</button>
       <button class="primary" id="enviar" title="Enviar (Intro)" aria-label="Enviar">➤</button>
     </div>
-    <div class="pie">ETSEIB Solve es una IA y puede equivocarse: comprueba cada dato en su fuente oficial. Las decisiones sobre tu caso las toma la universidad.</div>
+    <div class="pie" data-i18n="pie">ETSEIB Solve es una IA y puede equivocarse: comprueba cada dato en su fuente oficial. Las decisiones sobre tu caso las toma la universidad.</div>
   </div>
   <div id="sugerencias"></div>
   <div class="nubes" id="nubes"></div>
@@ -410,6 +487,13 @@ h3.sub{display:flex;align-items:center;gap:8px;font-size:15px;margin:20px 0 8px}
 </aside>
 
 <div id="toast" role="status" aria-live="polite"></div>
+<button id="salirPres">✕ Salir del modo presentación (Esc)</button>
+
+<dialog id="dlgStats">
+  <div class="fila" style="margin:0"><h2 style="margin:0;font-size:19px">📊 <span data-i18n="stats">Estadísticas</span></h2><div class="grow"></div><button id="statsClose">✕</button></div>
+  <div class="nota" id="statsMeta"></div>
+  <div id="statsBody"></div>
+</dialog>
 
 <dialog id="dlgDocs">
   <h2 style="margin:0;font-size:17px">📚 Documentos del corpus</h2>
@@ -458,6 +542,55 @@ h3.sub{display:flex;align-items:center;gap:8px;font-size:15px;margin:20px 0 8px}
 
 <script>
 "use strict";
+// ---- idiomas de la interfaz (el asistente responde en el idioma de la pregunta) ----
+const T = {
+  es: {nueva: "Nueva conversación", estudio: "Qué estudio", tecnica: "Vista técnica", documentos: "Documentos", stats: "Estadísticas",
+       pres: "Modo presentación", export: "Exportar conversación", idioma: "Idioma", token: "Token de acceso", recientes: "Recientes",
+       oscuro: "Modo oscuro", claro: "Modo claro", ph: "Pregunta a ETSEIB Solve",
+       pie: "ETSEIB Solve es una IA y puede equivocarse: comprueba cada dato en su fuente oficial. Las decisiones sobre tu caso las toma la universidad.",
+       dias: ["Buenos días", "Buenas tardes", "Buenas noches"], ayudo: "¿En qué te ayudo?",
+       sub: "Matrícula, plazos, horarios, movilidad y normativa de la ETSEIB, siempre con su fuente oficial.",
+       trabajando: "ETSEIB Solve está trabajando", pasos: "Siguientes pasos", fuentes: "Fuentes oficiales", verif: "Verificada con la normativa oficial",
+       plazos: "Tus plazos", todos: "📅 Añadir todos al calendario", hoy: "hoy", ayudaTl: "Pulsa un plazo para añadirlo a tu calendario",
+       stages: ["Buscando respuestas ya verificadas…", "Entendiendo tu pregunta…", "Buscando en la normativa oficial…", "Redactando la respuesta…", "Comprobando cada dato con las fuentes…"],
+       sug: [["📅", "Plazos", "¿Cuándo es la matrícula del Q2 en el grado?"], ["🗓️", "Hazme un horario", "Hazme un horario: estoy en segundo curso del GETI y quiero el viernes libre."],
+             ["✈️", "Movilidad", "¿Quién firma el Learning Agreement?"], ["📚", "Normativa", "¿Cuántos créditos puedo matricular como máximo en el GETI?"]],
+       faq: ["¿Hasta cuándo puedo darme de baja de una asignatura del Q1?", "¿Quién firma el Learning Agreement?", "¿Cuántos créditos puedo matricular como máximo en el GETI?",
+             "¿Todavía puedo hacer variaciones de matrícula?", "¿Cuándo empiezan las clases del cuatrimestre de primavera?", "¿Cuánto cuesta el seguro obligatorio de movilidad si me voy a Estados Unidos?",
+             "No pude ir al examen final por una operación. ¿Me cambiarán la fecha?", "Hazme un horario: estoy en segundo curso del GETI y quiero el viernes libre.",
+             "¿Cuándo es la matrícula del TFG?", "¿Hasta cuándo puedo anular la matrícula?"], voz: "es-ES"},
+  ca: {nueva: "Nova conversa", estudio: "Què estudio", tecnica: "Vista tècnica", documentos: "Documents", stats: "Estadístiques",
+       pres: "Mode presentació", export: "Exportar la conversa", idioma: "Idioma", token: "Token d'accés", recientes: "Recents",
+       oscuro: "Mode fosc", claro: "Mode clar", ph: "Pregunta a ETSEIB Solve",
+       pie: "ETSEIB Solve és una IA i es pot equivocar: comprova cada dada a la font oficial. Les decisions sobre el teu cas les pren la universitat.",
+       dias: ["Bon dia", "Bona tarda", "Bona nit"], ayudo: "En què et puc ajudar?",
+       sub: "Matrícula, terminis, horaris, mobilitat i normativa de l'ETSEIB, sempre amb la font oficial.",
+       trabajando: "ETSEIB Solve hi està treballant", pasos: "Següents passos", fuentes: "Fonts oficials", verif: "Verificada amb la normativa oficial",
+       plazos: "Els teus terminis", todos: "📅 Afegir-los tots al calendari", hoy: "avui", ayudaTl: "Prem un termini per afegir-lo al teu calendari",
+       stages: ["Buscant respostes ja verificades…", "Entenent la teva pregunta…", "Buscant a la normativa oficial…", "Redactant la resposta…", "Comprovant cada dada amb les fonts…"],
+       sug: [["📅", "Terminis", "Quan és la matrícula del Q2 al grau?"], ["🗓️", "Fes-me un horari", "Fes-me un horari: soc a segon curs del GETI i vull el divendres lliure."],
+             ["✈️", "Mobilitat", "Qui signa el Learning Agreement?"], ["📚", "Normativa", "Quants crèdits puc matricular com a màxim al GETI?"]],
+       faq: ["Fins quan em puc donar de baixa d'una assignatura del Q1?", "Qui signa el Learning Agreement?", "Quants crèdits puc matricular com a màxim al GETI?",
+             "Encara puc fer variacions de matrícula?", "Quan comencen les classes del quadrimestre de primavera?", "Quant costa l'assegurança obligatòria de mobilitat si vaig als Estats Units?",
+             "No vaig poder anar a l'examen final per una operació. Em canviaran la data?", "Fes-me un horari: soc a segon curs del GETI i vull el divendres lliure.",
+             "Quan és la matrícula del TFG?", "Fins quan puc anul·lar la matrícula?"], voz: "ca-ES"},
+  en: {nueva: "New chat", estudio: "What I study", tecnica: "Technical view", documentos: "Documents", stats: "Statistics",
+       pres: "Presentation mode", export: "Export chat", idioma: "Language", token: "Access token", recientes: "Recent",
+       oscuro: "Dark mode", claro: "Light mode", ph: "Ask ETSEIB Solve",
+       pie: "ETSEIB Solve is an AI and can make mistakes: check every fact in its official source. Decisions about your case are made by the university.",
+       dias: ["Good morning", "Good afternoon", "Good evening"], ayudo: "How can I help?",
+       sub: "Enrolment, deadlines, timetables, mobility and ETSEIB regulations, always with the official source.",
+       trabajando: "ETSEIB Solve is working", pasos: "Next steps", fuentes: "Official sources", verif: "Verified against official regulations",
+       plazos: "Your deadlines", todos: "📅 Add all to calendar", hoy: "today", ayudaTl: "Click a deadline to add it to your calendar",
+       stages: ["Looking for verified answers…", "Understanding your question…", "Searching the official regulations…", "Writing the answer…", "Checking every fact against the sources…"],
+       sug: [["📅", "Deadlines", "When is Q2 enrolment for bachelor's students?"], ["🗓️", "Build my timetable", "Build me a timetable: I'm in the second year of GETI and want Fridays off."],
+             ["✈️", "Mobility", "Who signs the Learning Agreement?"], ["📚", "Regulations", "What is the maximum number of credits I can enrol in GETI?"]],
+       faq: ["Until when can I drop a Q1 subject?", "Who signs the Learning Agreement?", "What is the maximum number of credits I can enrol in GETI?",
+             "Can I still change my enrolment?", "When do spring semester classes start?", "How much is the compulsory mobility insurance if I go to the United States?",
+             "I missed the final exam because of surgery. Will they change the date?", "Build me a timetable: I'm in the second year of GETI and want Fridays off.",
+             "When is TFG enrolment?", "Until when can I cancel my enrolment?"], voz: "en-GB"}};
+let LANG = (() => { try { return localStorage.getItem("assistant_lang") || "es"; } catch (e) { return "es"; } })();
+const t = k => (T[LANG] || T.es)[k] ?? T.es[k] ?? k;
 // API keys in English (server/server.py); everything the viewer reads stays in Spanish.
 // [id, technical name, student-facing name, description, what the assistant is doing]
 const STAGES = [["memory","Memoria","Memoria","¿ya se respondió una pregunta equivalente? (respuestas verificadas)","Buscando respuestas ya verificadas…"],
@@ -501,7 +634,7 @@ const alertBox = msg => toast(msg, true);
 // ---- tema claro / oscuro ----
 function setTheme(t) {
   document.documentElement.dataset.theme = t; store.set("assistant_theme", t);
-  $("btnTema").innerHTML = t === "dark" ? `<span class="ic">☀️</span>Modo claro` : `<span class="ic">🌙</span>Modo oscuro`;
+  $("btnTema").innerHTML = t === "dark" ? `<span class="ic">☀️</span>${(T[LANG] || T.es).claro}` : `<span class="ic">🌙</span>${(T[LANG] || T.es).oscuro}`;
 }
 setTheme(store.get("assistant_theme") || "dark");
 $("btnTema").onclick = () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
@@ -665,7 +798,7 @@ function richText(t, today) {
     .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
 }
 const nextSteps = (r, today) => (r.next_actions || []).length ?
-  `<h3 class="sub">🧭 Siguientes pasos</h3><ol class="pasos-lista">${r.next_actions.map(a => `<li><span>${richText(a, today)}</span></li>`).join("")}</ol>` : "";
+  `<h3 class="sub">🧭 ${t("pasos")}</h3><ol class="pasos-lista">${r.next_actions.map(a => `<li><span>${richText(a, today)}</span></li>`).join("")}</ol>` : "";
 
 // ---- un turno del chat: tu burbuja + la del asistente ----
 function userBubble(j) {
@@ -675,12 +808,12 @@ function userBubble(j) {
 const STAGE_ICONS = {memory: "🧠", diagnosis: "🔎", retrieval: "📚", drafting: "✍️", verification: "🛡️"};
 function thinkingHtml(j) {
   const st = STAGES.find(s => s[0] === j.stage), dur = stageTimes(j), memoryHit = (j.detail || {}).route === "memory";
-  const msg = j.status === "queued" ? `En cola${j.ahead ? ` · ${j.ahead} por delante` : ""}…` : (st ? st[4] : "Pensando…");
+  const msg = j.status === "queued" ? `En cola${j.ahead ? ` · ${j.ahead} por delante` : ""}…` : (st ? t("stages")[STAGES.indexOf(st)] : "…");
   const steps = STAGES.filter(([id]) => id !== "memory" || memoryHit);
   const done = steps.filter(([id]) => id in dur && j.stage !== id).length;
   const pct = j.status === "queued" ? 3 : Math.min(96, Math.round(100 * (done + .5) / steps.length));
   return `<div class="cargando"><div class="cg-top"><div class="orbe"></div><div class="cg-txt"><div class="brillo">${msg}</div>` +
-    `<div class="cg-sub"><span>ETSEIB Solve está trabajando</span><span class="t">${j.status === "running" ? "· " + sec(j.elapsed_s) : ""}</span></div></div>` +
+    `<div class="cg-sub"><span>${t("trabajando")}</span><span class="t">${j.status === "running" ? "· " + sec(j.elapsed_s) : ""}</span></div></div>` +
     `<button class="cg-cancel" data-cancelar="1">✕ Cancelar</button></div>` +
     `<div class="etapas-v" style="--n:${steps.length}">` + steps.map(([id, , label, desc]) => {
       const active = j.stage === id && j.status === "running", ok = id in dur && !active;
@@ -701,7 +834,7 @@ function answerBody(j) {
          `<button class="link" data-sinmemoria="1">¿No es lo que buscabas? Pregunta al modelo de nuevo</button></div>`;
   } else if (r.action === "answer") {
     const dec = (d.supervisor || {}).decision, ok = dec === "answer";
-    h += `<div class="cab-resp"><b>ETSEIB Solve</b><span class="etiqueta ${ok ? "e-ok" : "e-warn"}">${ok ? "✓ Verificada con la normativa oficial" : dec === "off" ? "Sin verificar · supervisor desactivado" : "⚠ Respuesta con advertencia"}</span></div>`;
+    h += `<div class="cab-resp"><b>ETSEIB Solve</b><span class="etiqueta ${ok ? "e-ok" : "e-warn"}">${ok ? "✓ " + t("verif") : dec === "off" ? "Sin verificar · supervisor desactivado" : "⚠ Respuesta con advertencia"}</span></div>`;
     h += `<div class="respuesta">${richText(r.answer, today)}</div>`;
     h += r.schedule ? scheduleHtml(r.schedule, r.next_actions || []) : nextSteps(r, today);
     (r.warnings || []).forEach(a => h += `<div class="aviso"><span>⚠️</span><span>${richText(a, today)}</span></div>`);
@@ -743,7 +876,7 @@ function footerHtml(j) {
   let h = "";
   const shown = rec.filter(f => cited.has(f.n));
   if (shown.length)
-    h += `<div class="fuentes-tit">Fuentes oficiales</div><div class="fuentes">` + shown.map(f => `<button class="fuente-chip" data-doc="${esc(f.id)}" data-sec="${esc(f.section)}" data-fn="${f.n}" title="Abrir el documento en la sección citada">` +
+    h += `<div class="fuentes-tit">${t("fuentes")}</div><div class="fuentes">` + shown.map(f => `<button class="fuente-chip" data-doc="${esc(f.id)}" data-sec="${esc(f.section)}" data-fn="${f.n}" title="Abrir el documento en la sección citada">` +
       `<span class="doc">📄<span class="n">${f.n}</span></span><span class="tx">${esc(f.source.split(" (")[0])}<small>${esc(f.section)}</small></span></button>`).join("") + `</div>`;
   const fb = store.get("assistant_fb_" + j.id);
   const text = r.answer || r.explanation || r.question || r.message;
@@ -765,12 +898,14 @@ function turnEl(id) {
   return el;
 }
 function drawTurn(j) {
+  const prev = JOBS[j.id], wasLive = prev && (prev.status === "queued" || prev.status === "running");
   JOBS[j.id] = j;
   const el = turnEl(j.id), live = j.status === "queued" || j.status === "running";
   el.classList.toggle("sel", isTech() && j.id === selected);
   el.innerHTML = userBubble(j) + `<div class="bot ${live ? "pensando" : ""}"><div class="avatar" aria-hidden="true">S</div><div class="globo">` +
     (live ? thinkingHtml(j) : answerBody(j) + footerHtml(j)) + `</div></div>`;
   bindTurn(el, j);
+  if (!live) enhanceTurn(el, j, wasLive && j.status === "done");
 }
 function bindTurn(el, j) {
   const q = s => el.querySelector(s), qa = s => el.querySelectorAll(s);
@@ -984,11 +1119,11 @@ function saveChat() { store.set("assistant_chat", JSON.stringify(chat.slice(-30)
 function drawEmpty() {
   if (chat.length || $("hilo").querySelector(".turno")) return;
   document.querySelector(".chat-col").classList.add("vacia");
-  const h = new Date().getHours(), saludo = h < 14 ? "Buenos días" : h < 21 ? "Buenas tardes" : "Buenas noches";
-  $("hilo").innerHTML = `<div class="inicio"><h2><span class="g">${saludo}</span></h2><h2>¿En qué te ayudo?</h2>` +
-    `<p>Matrícula, plazos, horarios, movilidad y normativa de la ETSEIB, siempre con su fuente oficial.</p></div>`;
-  $("sugerencias").innerHTML = SUGGESTIONS.map(([ic, t, q]) => `<button class="sugerencia" data-q="${esc(q)}" title="${esc(q)}">${ic} ${t}</button>`).join("");
-  $("nubes").innerHTML = FAQ_CLOUDS.map(([em, q, x, y], i) => `<button class="nube" data-q="${esc(q)}" style="left:${x}%;top:${y}%;--a:${(.15 * i).toFixed(2)}s;--d:${6 + (i % 4)}s"><span class="em">${em}</span>${esc(q)}</button>`).join("");
+  const h = new Date().getHours(), saludo = t("dias")[h < 14 ? 0 : h < 21 ? 1 : 2];
+  $("hilo").innerHTML = `<div class="inicio"><h2><span class="g">${saludo}</span></h2><h2>${t("ayudo")}</h2>` +
+    `<p>${t("sub")}</p></div>`;
+  $("sugerencias").innerHTML = t("sug").map(([ic, t, q]) => `<button class="sugerencia" data-q="${esc(q)}" title="${esc(q)}">${ic} ${t}</button>`).join("");
+  $("nubes").innerHTML = FAQ_CLOUDS.map(([em, , x, y], i) => [em, t("faq")[i], x, y]).map(([em, q, x, y], i) => `<button class="nube" data-q="${esc(q)}" style="left:${x}%;top:${y}%;--a:${(.15 * i).toFixed(2)}s;--d:${6 + (i % 4)}s"><span class="em">${em}</span>${esc(q)}</button>`).join("");
   document.querySelectorAll("#sugerencias [data-q], #nubes [data-q]").forEach(b => b.onclick = () => send(b.dataset.q, $("perfil").value, $("hoy").value, false));
 }
 $("nuevaConv").onclick = () => {
@@ -1026,6 +1161,239 @@ $("hoy").onchange = () => store.set("assistant_today", $("hoy").value);
 const savedProfile = store.get("assistant_profile");
 setProfile(savedProfile === "none" ? "" : savedProfile, false);
 setTechnical(new URLSearchParams(location.search).has("tecnica") || store.get("assistant_technical") === "1");
+
+
+// ================= extras visuales =================
+// ---- 1. respuesta escribiéndose en vivo (solo la que acaba de llegar) ----
+function typewrite(el) {
+  const target = el.querySelector(".globo .respuesta");
+  if (!target || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const globo = el.querySelector(".globo");
+  const rest = [...globo.children].filter(c => c !== target && !c.contains(target) && !c.classList.contains("cab-resp"));
+  rest.forEach(c => c.classList.add("resto"));
+  globo.classList.add("escribe");
+  const nodes = [], walk = document.createTreeWalker(target, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) nodes.push(walk.currentNode);
+  const full = nodes.map(n => n.textContent);
+  nodes.forEach(n => n.textContent = "");
+  const chips = target.querySelectorAll(".fecha, sup");
+  chips.forEach(c => c.style.visibility = "hidden");
+  const cursor = document.createElement("span"); cursor.className = "cursor"; target.appendChild(cursor);
+  const total = full.reduce((a, b) => a + b.length, 0), step = Math.max(2, Math.ceil(total / 90));
+  let i = 0, k = 0;
+  (function tick() {
+    let budget = step;
+    while (budget > 0 && i < nodes.length) {
+      const take = Math.min(budget, full[i].length - k);
+      nodes[i].textContent += full[i].slice(k, k + take); k += take; budget -= take;
+      const chip = nodes[i].parentElement.closest(".fecha, sup"); if (chip) chip.style.visibility = "";
+      if (k >= full[i].length) { i++; k = 0; }
+    }
+    if (nearBottom()) toBottom();
+    if (i < nodes.length) return setTimeout(tick, 16);
+    cursor.remove(); chips.forEach(c => c.style.visibility = "");
+    globo.classList.remove("escribe");
+  })();
+}
+
+// ---- 3. leer la respuesta en voz alta ----
+const MESES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+function speak(btn, text) {
+  if (!("speechSynthesis" in window)) return toast("Este navegador no puede leer en voz alta", true);
+  if (speechSynthesis.speaking) {
+    speechSynthesis.cancel();
+    const was = btn.classList.contains("hablando");
+    document.querySelectorAll(".hablando").forEach(b => b.classList.remove("hablando"));
+    if (was) return;
+  }
+  const u = new SpeechSynthesisUtterance(text.replace(/\[\d+\]/g, "").replace(/(\d{4})-(\d{2})-(\d{2})/g, (m, y, mo, d) => `${+d} de ${MESES[+mo - 1]} de ${y}`));
+  u.lang = t("voz"); u.rate = 1.03;
+  const v = speechSynthesis.getVoices().find(v => v.lang.startsWith(t("voz").slice(0, 2)));
+  if (v) u.voice = v;
+  u.onend = u.onerror = () => btn.classList.remove("hablando");
+  btn.classList.add("hablando"); speechSynthesis.speak(u);
+}
+
+// ---- 4 y 5. línea de tiempo de plazos y añadir al calendario (.ics) ----
+function deadlinesOf(text) {
+  const out = new Map();
+  for (const sentence of String(text || "").split(/(?<=[.;])\s+|\n/)) {
+    for (const m of sentence.matchAll(/\d{4}-\d{2}-\d{2}/g)) {
+      if (!out.has(m[0])) out.set(m[0], sentence.replace(/\[\d+\]/g, "").replace(/\s+/g, " ").trim().slice(0, 140));
+    }
+  }
+  return [...out.entries()].sort((a, b) => a[0] < b[0] ? -1 : 1).map(([date, what]) => ({date, what}));
+}
+function timelineHtml(items, today) {
+  if (items.length < 2) return "";
+  const days = d => Date.parse(d + "T00:00:00Z") / 864e5;
+  const order = [...new Set([...items.map(x => x.date), today])].sort();   // espaciado uniforme: legible aunque haya fechas muy juntas
+  const pos = d => 5 + 90 * order.indexOf(d) / Math.max(order.length - 1, 1);
+  const fmt = d => { const [, mo, dd] = d.split("-"); return `${+dd} ${MONTHS[+mo - 1]}`; };
+  const left = d => Math.round(days(d) - days(today));
+  return `<div class="plazos"><div class="pt">🗓️ ${t("plazos")}<button data-ics-todos="1">${t("todos")}</button></div><div class="tl"><div class="eje"></div>` +
+    `<div class="hoy" style="left:${pos(today)}%"><span>${t("hoy")}</span></div>` +
+    items.map((x, i) => { const past = x.date < today, n = left(x.date);
+      return `<button class="hito ${past ? "pasado" : ""} ${items.length > 5 && i % 2 ? "arriba" : ""}" style="left:${pos(x.date)}%" data-ics="${i}" title="${esc(x.what)}">` +
+        `<span class="p"></span><span class="l">${fmt(x.date)}<small>${past ? "pasado" : n === 0 ? "¡hoy!" : "en " + n + " días"}</small></span></button>`; }).join("") +
+    `</div><div class="ayuda">${t("ayudaTl")}</div></div>`;
+}
+function downloadIcs(items) {
+  const stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
+  const escI = s => s.replace(/[\\,;]/g, m => "\\" + m);
+  const ev = items.map((x, i) => {
+    const d = x.date.replace(/-/g, ""), n = new Date(Date.parse(x.date) + 864e5).toISOString().slice(0, 10).replace(/-/g, "");
+    return ["BEGIN:VEVENT", `UID:etseib-solve-${d}-${i}@local`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${n}`,
+            `SUMMARY:${escI("ETSEIB · " + x.what.slice(0, 70))}`, `DESCRIPTION:${escI(x.what + " (comprueba la fuente oficial)")}`, "END:VEVENT"].join("\r\n");
+  });
+  const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//ETSEIB Solve//ES", ...ev, "END:VCALENDAR"].join("\r\n");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([ics], {type: "text/calendar"}));
+  a.download = items.length === 1 ? `plazo-${items[0].date}.ics` : "plazos-etseib.ics"; a.click();
+  toast(items.length === 1 ? "📅 Plazo listo para tu calendario" : `📅 ${items.length} plazos listos para tu calendario`);
+}
+
+// ---- 6. preguntas de seguimiento según el tema ----
+const FOLLOW = [
+  [/horari|grupo/i, ["¿Y si quiero las tardes libres?", "¿Cuántos créditos tiene cada asignatura?", "¿Cuándo es la matrícula del Q2 en el grado?"]],
+  [/erasmus|movilidad|intercambio|learning agreement|seguro/i, ["¿Qué documentos necesito antes de irme?", "¿Cuánto es la beca Erasmus?", "¿Cuántos créditos tengo que haber aprobado para irme de intercambio?"]],
+  [/examen|evaluaci|suspend/i, ["¿Qué pasa si suspendo una asignatura?", "¿Cómo funciona la reevaluación?", "¿Cuál es la normativa de permanencia?"]],
+  [/tfg|trabajo de fin/i, ["¿Cuándo es la defensa del TFG?", "¿Cuántos créditos tengo que tener para matricular el TFG?", "¿Hasta cuándo puedo hacer variaciones de matrícula?"]],
+  [/matr[ií]cula|variaci|baja|anul|cr[eé]ditos/i, ["¿Hasta cuándo puedo hacer variaciones de matrícula?", "¿Hasta cuándo puedo anular la matrícula?", "¿Cuántos créditos puedo matricular como máximo en el GETI?"]]];
+function followUps(j) {
+  const text = j.query + " " + ((j.result || {}).answer || "");
+  const hit = FOLLOW.find(([re]) => re.test(text));
+  const base = j.query.replace(/\s*\(.*\)$/, "").toLowerCase();
+  return (hit ? hit[1] : FOLLOW[4][1]).filter(q => q.toLowerCase() !== base).slice(0, 3);
+}
+
+function enhanceTurn(el, j, fresh) {
+  const r = j.result || {}, globo = el.querySelector(".globo"), acc = el.querySelector(".acciones");
+  if (!globo || j.status !== "done") return;
+  const today = j.today || $("hoy").value;
+  if (r.action === "answer" && !r.schedule) {          // plazos (no en horarios)
+    const items = deadlinesOf([r.answer, ...(r.next_actions || [])].join("\n"));
+    const html = timelineHtml(items, today);
+    if (html && acc) {
+      acc.insertAdjacentHTML("beforebegin", html);
+      globo.querySelectorAll("[data-ics]").forEach(b => b.onclick = () => downloadIcs([items[+b.dataset.ics]]));
+      const fut = items.filter(x => x.date >= today);
+      globo.querySelector("[data-ics-todos]").onclick = () => downloadIcs(fut.length ? fut : items);
+    }
+  }
+  const text = r.answer || r.explanation || r.question || r.message;   // leer en voz alta
+  if (text && acc) {
+    const copy = acc.querySelector("[data-copiar]");
+    (copy || acc.firstChild).insertAdjacentHTML(copy ? "afterend" : "beforebegin", `<button data-voz="1" title="Escuchar la respuesta">🔊</button>`);
+    acc.querySelector("[data-voz]").onclick = e => speak(e.currentTarget, text);
+  }
+  if (["answer", "escalate"].includes(r.action) && chat[chat.length - 1] === j.id) {   // seguimiento, solo en la última
+    globo.insertAdjacentHTML("beforeend", `<div class="seguir">${followUps(j).map(q => `<button data-seguir="${esc(q)}">${esc(q)}</button>`).join("")}</div>`);
+    globo.querySelectorAll("[data-seguir]").forEach(b => b.onclick = () => send(b.dataset.seguir, $("perfil").value || j.profile, j.today, false));
+  }
+  if (fresh) typewrite(el);
+}
+
+// ---- 2. preguntar por voz ----
+let rec = null;
+$("btnVoz").onclick = () => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return toast("Tu navegador no admite el dictado por voz (usa Chrome o Edge)", true);
+  if (rec) { rec.stop(); return; }
+  rec = new SR(); rec.lang = t("voz"); rec.interimResults = true; rec.continuous = false;
+  const base = $("consulta").value ? $("consulta").value + " " : "";
+  rec.onresult = e => { $("consulta").value = base + [...e.results].map(r => r[0].transcript).join(""); autosize(); };
+  rec.onerror = e => { if (e.error !== "aborted" && e.error !== "no-speech") toast("No he podido oírte: " + e.error, true); };
+  rec.onend = () => { $("btnVoz").classList.remove("escuchando"); rec = null; $("consulta").focus(); };
+  $("btnVoz").classList.add("escuchando"); rec.start(); toast("🎤 Te escucho… habla ahora");
+};
+
+// ---- 7. exportar la conversación (imprimir o guardar como PDF) ----
+$("btnExport").onclick = () => {
+  const items = chat.map(id => JOBS[id]).filter(j => j && j.status === "done");
+  if (!items.length) return toast("Todavía no hay nada que exportar");
+  const w = window.open("", "_blank");
+  if (!w) return toast("Permite las ventanas emergentes para exportar", true);
+  const body = items.map(j => {
+    const r = j.result || {}, cit = (j.retrieved || []).filter(f => (r.citations || []).includes(f.n));
+    return `<div class="q">${esc(j.query)}</div><div class="a">${esc(r.answer || r.explanation || r.question || r.message || "")}` +
+      `${(r.next_actions || []).length ? `<ol>${r.next_actions.map(a => `<li>${esc(a)}</li>`).join("")}</ol>` : ""}` +
+      `${r.recommended_unit ? `<p><b>Lo resuelve:</b> ${esc(r.recommended_unit)}</p>` : ""}</div>` +
+      (cit.length ? `<div class="f">Fuentes: ${cit.map(f => `[${f.n}] ${esc(f.source)} — ${esc(f.section)}`).join(" · ")}</div>` : "");
+  }).join("");
+  w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Conversación con ETSEIB Solve</title><style>
+    body{font:15px/1.6 "Segoe UI",system-ui,sans-serif;max-width:760px;margin:40px auto;color:#1b2333;padding:0 20px}
+    h1{font-size:22px;margin:0}.m{color:#5f6b80;font-size:13px;margin-bottom:28px}
+    .q{margin:22px 0 8px auto;max-width:80%;background:#e7edf6;border-radius:18px;padding:10px 16px;width:fit-content}
+    .a{white-space:pre-wrap}.f{color:#5f6b80;font-size:12.5px;margin-top:6px;border-top:1px solid #dde3ec;padding-top:6px}
+    .aviso{margin-top:30px;font-size:12px;color:#5f6b80}</style></head><body>
+    <h1>Conversación con ETSEIB Solve</h1><div class="m">Exportada el ${new Date().toLocaleString("es-ES")}</div>${body}
+    <p class="aviso">Respuestas orientativas generadas por una IA. Comprueba cada dato en su fuente oficial.</p>
+    <script>setTimeout(() => print(), 300)<\/script></body></html>`);
+  w.document.close();
+};
+
+// ---- 8. idioma ----
+function applyLang(l) {
+  LANG = T[l] ? l : "es"; store.set("assistant_lang", LANG);
+  document.documentElement.lang = LANG;
+  document.querySelectorAll("[data-i18n]").forEach(e => e.textContent = t(e.dataset.i18n));
+  $("consulta").placeholder = t("ph");
+  document.querySelectorAll("#idiomas button").forEach(b => b.classList.toggle("sel", b.dataset.l === LANG));
+  setTheme(document.documentElement.dataset.theme || "dark");
+  if (!chat.length) { $("hilo").innerHTML = ""; drawEmpty(); }
+}
+document.querySelectorAll("#idiomas button").forEach(b => b.onclick = () => applyLang(b.dataset.l));
+
+// ---- 10. estadísticas ----
+$("btnStats").onclick = async () => {
+  $("statsBody").innerHTML = `<p class="nota" style="margin-top:20px">Calculando…</p>`; $("dlgStats").showModal();
+  try {
+    const list = await api("GET", "/v1/queries");
+    const done = list.filter(x => x.status === "done");
+    const details = await Promise.all(done.slice(0, 30).map(x => JOBS[x.id] && JOBS[x.id].status === "done" ? JOBS[x.id] : api("GET", "/v1/queries/" + x.id).catch(() => null)));
+    const ds = details.filter(Boolean);
+    const lat = done.map(x => x.latency_s).filter(x => x != null);
+    const mean = a => a.length ? a.reduce((p, c) => p + c, 0) / a.length : 0;
+    const counts = {answer: 0, clarify: 0, escalate: 0, otro: 0};
+    done.forEach(x => counts[x.action in counts ? x.action : "otro"]++);
+    let up = 0, down = 0;
+    list.forEach(x => { const f = store.get("assistant_fb_" + x.id); if (f === "up") up++; if (f === "down") down++; });
+    const stage = {};
+    ds.forEach(j => { const d = stageTimes(j); for (const k in d) if (d[k] != null) (stage[k] = stage[k] || []).push(d[k]); });
+    const sMax = Math.max(...Object.values(stage).map(mean), .1);
+    const colors = {answer: "#2ec4a6", clarify: "#4a9cff", escalate: "#f28b82", otro: "#8c939e"};
+    const names = {answer: "Respuestas", clarify: "Aclaraciones", escalate: "Derivadas a una persona", otro: "Otras"};
+    let acc = 0; const total = done.length || 1;
+    const grad = Object.keys(counts).map(k => { const a = acc; acc += 360 * counts[k] / total; return `${colors[k]} ${a}deg ${acc}deg`; }).join(",");
+    const lastLat = done.slice(0, 24).reverse(), lMax = Math.max(...lastLat.map(x => x.latency_s || 0), 1);
+    $("statsMeta").textContent = `Últimas ${list.length} consultas de este servidor`;
+    $("statsBody").innerHTML =
+      `<div class="kpis"><div class="kpi"><b>${done.length}</b><span>consultas respondidas</span></div>` +
+      `<div class="kpi"><b>${sec(mean(lat))}</b><span>tiempo medio de respuesta</span></div>` +
+      `<div class="kpi"><b>${Math.round(100 * counts.answer / total)} %</b><span>resueltas sin ayuda humana</span></div>` +
+      `<div class="kpi"><b>${up} / ${down}</b><span>valoraciones 👍 / 👎</span></div></div>` +
+      `<div class="graficos"><div class="graf"><h3>Cómo acaban las consultas</h3><div class="fila" style="gap:22px;margin:0">` +
+      `<div class="donut" style="background:conic-gradient(${grad})"><b>${done.length}</b></div><div class="leyenda2">` +
+      Object.keys(counts).filter(k => counts[k]).map(k => `<span><i style="background:${colors[k]}"></i>${names[k]}: <b>${counts[k]}</b></span>`).join("") + `</div></div></div>` +
+      `<div class="graf"><h3>Tiempo medio por etapa</h3><div class="barras">` +
+      STAGES.filter(([id]) => stage[id]).map(([id, name]) => `<div class="f"><span>${name}</span><span class="b"><i style="width:${100 * mean(stage[id]) / sMax}%"></i></span><span>${sec(mean(stage[id]))}</span></div>`).join("") +
+      `</div></div></div><div class="graf" style="margin-top:12px"><h3>Latencia de las últimas consultas</h3><div class="columnas">` +
+      lastLat.map((x, i) => `<i title="${esc(x.query)} · ${sec(x.latency_s)}" style="height:${100 * (x.latency_s || 0) / lMax}%;animation-delay:${i * 25}ms"></i>`).join("") + `</div></div>`;
+  } catch (e) { $("statsBody").innerHTML = `<div class="error" style="margin-top:14px">${esc(e.message)}</div>`; }
+};
+$("statsClose").onclick = () => $("dlgStats").close();
+
+// ---- 11. modo presentación ----
+function setPresentation(on) {
+  document.body.classList.toggle("presentacion", on);
+  if (on) { toast("📽️ Modo presentación · Esc para salir"); document.documentElement.requestFullscreen?.().catch(() => {}); }
+  else if (document.fullscreenElement) document.exitFullscreen?.();
+}
+$("btnPres").onclick = () => setPresentation(true);
+$("salirPres").onclick = () => setPresentation(false);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && document.body.classList.contains("presentacion")) setPresentation(false); });
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) document.body.classList.remove("presentacion"); });
+applyLang(LANG);
 
 (async () => {
   drawEmpty();
