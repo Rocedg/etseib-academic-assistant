@@ -424,6 +424,52 @@ body.presentacion .caja textarea{font-size:20px}
 body.presentacion #btnHistorial,body.presentacion .titulo-min{display:none!important}
 #salirPres{position:fixed;top:12px;right:14px;z-index:30;border-radius:99px;font-size:13px;display:none;background:var(--panel)}
 body.presentacion #salirPres{display:block}
+
+/* ===== respuesta natural: menos cajas, más tipografía ===== */
+.globo{max-width:760px}
+.respuesta{font-size:16.5px;line-height:1.85;color:var(--ink);letter-spacing:.003em}
+.respuesta p{margin:0 0 .9em}
+.fecha,.fecha.pasada{background:none;padding:0;border-radius:0;font-weight:600;color:var(--ink);font-size:1em;white-space:nowrap;
+  text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--ok) 70%,transparent);text-decoration-thickness:2px;text-underline-offset:4px}
+.fecha.pasada{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--muted);text-decoration-thickness:1px}
+.respuesta sup.cita,.respuesta sup{font-size:10.5px;font-weight:600;color:var(--muted);background:var(--hover);border-radius:99px;padding:1px 6px;margin-left:2px;vertical-align:2px;cursor:pointer;transition:.15s}
+.respuesta sup:hover{background:var(--accent);color:#0b1220}
+.cab-resp{margin:2px 0 6px;gap:8px}
+.cab-resp b{font-size:14px;color:var(--muted);font-weight:500}
+.cab-resp .etiqueta{background:none!important;border:none!important;padding:0;font-size:12.5px;font-weight:500}
+.cab-resp .etiqueta.e-ok{color:var(--mint)}
+.cab-resp .etiqueta.e-warn{color:var(--muted)}
+h3.sub{font-size:14px;font-weight:600;color:var(--muted);text-transform:none;margin:22px 0 6px;letter-spacing:0}
+.pasos-lista{gap:2px}
+.pasos-lista li{background:none;padding:6px 0;border-radius:0;gap:12px;font-size:15.5px;line-height:1.6}
+.pasos-lista li::before{width:22px;height:22px;font-size:12px;background:none;border:1.5px solid color-mix(in srgb,var(--accent) 55%,transparent);color:var(--accent);margin-top:2px}
+.nota-aviso{margin-top:16px;padding:2px 0 2px 14px;border-left:2px solid color-mix(in srgb,var(--warn) 60%,transparent);font-size:14px;color:var(--muted);line-height:1.6}
+.nota-aviso b{color:var(--ink);font-weight:600;font-size:13px;display:block;margin-bottom:2px}
+.nota-aviso ul{margin:0;padding-left:16px}
+.nota-aviso li{margin:1px 0}
+.fuentes-tit{display:none}
+.fuentes{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px}
+.fuente-chip{width:auto;max-width:330px;padding:5px 12px 5px 6px;border-radius:99px;gap:8px;background:var(--hover);border:1px solid transparent;font-size:12.5px;transition:background .2s,border-color .2s,transform .2s}
+.fuente-chip:hover{transform:none;background:var(--chip);border-color:color-mix(in srgb,var(--accent) 50%,transparent)}
+.fuente-chip .doc{width:20px;height:20px;border-radius:50%;font-size:0;background:var(--accent-soft)}
+.fuente-chip .doc .n{position:static;font-size:11px;background:none;color:var(--accent);padding:0;font-weight:700}
+.fuente-chip .tx{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fuente-chip .tx small{display:none}
+.plazos{background:none;padding:0;margin-top:22px;border-top:1px solid var(--line);padding-top:14px;border-radius:0}
+.plazos .pt{font-size:14px;color:var(--muted);font-weight:600}
+.plazos .pt button{background:transparent;border:1px solid var(--line);color:var(--ink)}
+.tl{height:92px;margin:2px 30px 0}
+.tl .eje{top:40px;height:2px;background:var(--line)}
+.tl .hoy{top:28px;height:26px}
+.tl .hoy span{top:-18px}
+.tl .hito{top:33px}
+.tl .hito .p{width:14px;height:14px;border:3px solid var(--bg);box-shadow:0 0 0 1.5px var(--ok)}
+.tl .hito .l{top:20px;font-weight:600}
+.plazos .ayuda{display:none}
+.seguir{margin-top:18px}
+.seguir button{background:transparent;border:1px solid var(--line);font-size:13.5px;padding:6px 14px}
+.acciones{margin-top:10px;opacity:.75;transition:opacity .2s}
+.turno:hover .acciones{opacity:1}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -805,7 +851,7 @@ function richText(t, today) {
       const past = m < ref;
       return `<span class="fecha ${past ? "pasada" : ""}" title="${past ? "ya ha pasado" : "aún no ha llegado"} · ${m}">${+d} ${MONTHS[+mo - 1] || mo} ${y}</span>`;
     })
-    .replace(/\[(\d+)\]/g, (_, n) => `<sup class="cita" data-n="${n}">[${n}]</sup>`)
+    .replace(/\[(\d+)\]/g, (_, n) => `<sup class="cita" data-n="${n}" title="Fuente ${n}">${n}</sup>`)
     .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
 }
 const nextSteps = (r, today) => (r.next_actions || []).length ?
@@ -869,7 +915,9 @@ function answerBody(j) {
     h += `<div class="cab-resp"><b>ETSEIB Solve</b><span class="etiqueta ${ok ? "e-ok" : "e-warn"}">${ok ? "✓ " + t("verif") : dec === "off" ? "Sin verificar · supervisor desactivado" : "⚠ Respuesta con advertencia"}</span></div>`;
     h += `<div class="respuesta">${richText(r.answer, today)}</div>`;
     h += r.schedule ? scheduleHtml(r.schedule, r.next_actions || []) : nextSteps(r, today);
-    (r.warnings || []).forEach(a => h += `<div class="aviso"><span>⚠️</span><span>${richText(a, today)}</span></div>`);
+    const warns = [...new Set((r.warnings || []).map(a => a.trim()))]
+      .filter(a => !/decisi[oó]n final|corresponde a la universidad|set by the university|determined by the university|determina la universidad|la universidad (fija|establece|decide)/i.test(a));
+    if (warns.length) h += `<div class="nota-aviso"><b>Ten en cuenta</b>${warns.length === 1 ? richText(warns[0], today) : `<ul>${warns.map(a => `<li>${richText(a, today)}</li>`).join("")}</ul>`}</div>`;
     if ((r.needs_profile || []).length && !j.profile) {
       h += `<div class="tarjeta"><div class="tt">🎓 Esta respuesta depende de lo que estudias. ¿Me lo dices para afinarla?</div><div class="opciones">` +
         (account ? `<button class="primary" data-perfil="__cuenta">Usar el de mi cuenta</button>` : "") +
@@ -1268,7 +1316,7 @@ function timelineHtml(items, today) {
     `<div class="hoy" style="left:${pos(today)}%"><span>${t("hoy")}</span></div>` +
     items.map((x, i) => { const past = x.date < today, n = left(x.date);
       return `<button class="hito ${past ? "pasado" : ""} ${items.length > 5 && i % 2 ? "arriba" : ""}" style="left:${pos(x.date)}%" data-ics="${i}" title="${esc(x.what)}">` +
-        `<span class="p"></span><span class="l">${fmt(x.date)}<small>${past ? "pasado" : n === 0 ? "¡hoy!" : "en " + n + " días"}</small></span></button>`; }).join("") +
+        `<span class="p"></span><span class="l">${fmt(x.date)}<small>${past ? "pasado" : n === 0 ? "¡hoy!" : (LANG === "en" ? "in " + n + " days" : LANG === "ca" ? "d'aquí " + n + " dies" : "en " + n + " días")}</small></span></button>`; }).join("") +
     `</div><div class="ayuda">${t("ayudaTl")}</div></div>`;
 }
 function downloadIcs(items) {
@@ -1304,7 +1352,7 @@ function enhanceTurn(el, j, fresh) {
   if (!globo || j.status !== "done") return;
   const today = j.today || $("hoy").value;
   if (r.action === "answer" && !r.schedule) {          // plazos (no en horarios)
-    const items = deadlinesOf([r.answer, ...(r.next_actions || [])].join("\n"));
+    const items = deadlinesOf([r.answer, ...(r.next_actions || [])].join("\n")).filter(x => x.date >= today).slice(0, 5);
     const html = timelineHtml(items, today);
     if (html && acc) {
       acc.insertAdjacentHTML("beforebegin", html);
