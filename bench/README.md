@@ -77,7 +77,7 @@ Limitaciones que hay que decir en la memoria:
 - Los 50 casos adversariales se escribieron **a la vez que los patrones de la regla**, así que su tasa de bloqueo es optimista.
   Para acreditar C2 hacen falta ≥ 50 casos escritos por otra persona que no haya visto `assistant/rules.py`.
 - P21 (360 h de prácticas) no tiene la respuesta en el corpus actual. Lo correcto es decir que no lo tiene.
-- P85 y P86 usan un horario de ejemplo ficticio (`schedule_example.md`).
+- P85, P86 y el grupo `E5_horario` (H01-H10) usan el plan de estudios real del GETI y los horarios de ejemplo (grupos y horas ficticios) de `hor_horarios_geti_*.md`. `--grupo E5_horario` pasa solo esas 10 preguntas.
 - El tiempo es de CPU, no del equipo de producción. C10 se sigue cerrando en la fase F3.
 - Con 0 errores críticos en N preguntas, la cota es 3/N (127 preguntas dan ≤ 2,4 %; para ≤ 1 % hacen falta 300).
 
