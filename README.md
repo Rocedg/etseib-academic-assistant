@@ -54,10 +54,15 @@ ETSEIB Solve only answers from the official, **current** documents for the stude
 | 🔒 | **100 % local** | The language model runs on the university's own machine (Ollama). No question leaves it and no academic record is accessed. |
 
 <p align="center">
-  <img src="docs/img/source-document.png" width="49%" alt="Opening the official source of an answer">
-  <img src="docs/img/ticket.png" width="49%" alt="Escalation with an editable ticket draft">
+  <img src="docs/img/ui-answer.png" width="68%" alt="A verified answer with its official source">
+  <img src="docs/img/ui-mobile.png" width="22%" alt="The same assistant on a phone">
 </p>
-<p align="center"><sub>Left: checking a source with <i>Open document</i>. Right: a case for the SIAE with the ticket draft (prototype UI).</sub></p>
+<p align="center">
+  <img src="docs/img/ui-ticket.png" width="45%" alt="Escalation with an editable ticket draft">
+  <img src="docs/img/ui-schedule.png" width="45%" alt="Schedule proposal without clashes">
+</p>
+<p align="center"><sub>Verified answer with its source · phone · escalation with ticket draft · schedule builder (rehearsal mode).
+The <b>Technical view</b> switch shows stages, timings, simulated date and the full trace for demos: <a href="docs/img/ui-technical.png">screenshot</a>.</sub></p>
 
 ## How it works
 

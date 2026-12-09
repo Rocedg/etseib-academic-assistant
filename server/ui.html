@@ -3,151 +3,224 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Asistente académico ETSEIB</title>
+<meta name="theme-color" content="#0b1f3a">
+<title>ETSEIB Solve · asistente académico</title>
 <style>
 :root{
-  --bg:#f6f7f9; --panel:#fff; --ink:#1b1f24; --muted:#5f6b7a; --line:#e3e7ec;
-  --accent:#1f5fbf; --accent-soft:#e8f0fc; --ok:#1e7f4f; --ok-soft:#e5f4ec;
-  --warn:#9a6200; --warn-soft:#fdf3df; --bad:#b3261e; --bad-soft:#fbe9e7;
+  --navy:#0b1f3a; --navy-2:#13294b; --teal:#2ec4a6; --teal-ink:#0e7c66; --teal-soft:#e2f6f1;
+  --blue:#2f6bf0; --blue-soft:#e9f0fe;
+  --bg:#f3f5f9; --panel:#fff; --ink:#14213d; --muted:#5d6b82; --line:#e2e7ef;
+  --accent:#2f6bf0; --accent-soft:#e9f0fe; --ok:#0e7c66; --ok-soft:#e2f6f1;
+  --warn:#9a6200; --warn-soft:#fdf3df; --bad:#c2352b; --bad-soft:#fdeceb;
   --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --radius:16px; --shadow:0 1px 2px rgba(11,31,58,.05),0 4px 16px rgba(11,31,58,.06);
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#111418; --panel:#1a1e24; --ink:#e7eaee; --muted:#9aa5b1; --line:#2b313a;
-  --accent:#7aa7ef; --accent-soft:#1d2a3d; --ok:#6fcf9b; --ok-soft:#16291f;
-  --warn:#f0bd5b; --warn-soft:#2e2615; --bad:#f28b82; --bad-soft:#331c1a;}}
+  --bg:#0c1424; --panel:#132036; --ink:#e8edf5; --muted:#9aa8bd; --line:#24324a;
+  --blue-soft:#1b2d4f; --accent:#7ea6f6; --accent-soft:#1b2d4f; --teal-soft:#123a35; --teal-ink:#5fdcc2;
+  --ok:#5fdcc2; --ok-soft:#123a35; --warn:#f0bd5b; --warn-soft:#2e2615; --bad:#f28b82; --bad-soft:#3a1d1b;
+  --shadow:none;}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-header{display:flex;align-items:center;gap:12px;padding:14px 24px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
-header h1{font-size:17px;margin:0;font-weight:650}
-header .sub{color:var(--muted);font-size:13px}
-.pill{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;padding:3px 10px;border-radius:99px;background:var(--bg);border:1px solid var(--line);color:var(--muted)}
-.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
-.dot.ok{background:var(--ok)} .dot.bad{background:var(--bad)}
-.grow{flex:1}
-button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:7px 14px}
-button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.55 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  -webkit-font-smoothing:antialiased}
+button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:8px 14px}
+button.primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
 button:disabled{opacity:.5;cursor:default}
 button.link{border:none;background:none;color:var(--accent);padding:0}
-main{display:grid;grid-template-columns:260px 1fr;gap:20px;max-width:1280px;margin:0 auto;padding:20px 24px}
-@media (max-width:860px){main{grid-template-columns:1fr;padding:16px}aside{order:2}}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
-aside h2,.card h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 10px;font-weight:600}
+a{color:var(--accent)}
+.grow{flex:1}
+.oculto{display:none!important}
+/* modo estudiante / vista técnica */
+body:not(.tecnica) .solo-tec{display:none!important}
+body.tecnica .solo-est{display:none!important}
+
+/* ---------- cabecera ---------- */
+header{background:var(--navy);color:#fff;padding:12px 24px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.marca{display:flex;align-items:center;gap:12px}
+.logo{width:36px;height:36px;border-radius:10px;background:var(--teal);color:var(--navy);display:grid;place-items:center;font-weight:800;font-size:17px}
+.marca h1{margin:0;font-size:20px;font-weight:750;letter-spacing:-.01em;line-height:1.1}
+.marca h1 span{color:var(--teal)}
+.marca .sub{font-size:12.5px;color:#b8c4d8}
+header .pill{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;padding:5px 12px;border-radius:99px;
+  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);color:#e6ecf5}
+header button.pill:hover{background:rgba(255,255,255,.14)}
+.dot{width:8px;height:8px;border-radius:50%;background:#8996ab}
+.dot.ok{background:var(--teal)} .dot.bad{background:#f28b82}
+.interruptor{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:#e6ecf5;cursor:pointer;user-select:none}
+.interruptor input{appearance:none;width:34px;height:20px;border-radius:99px;background:rgba(255,255,255,.22);position:relative;margin:0;cursor:pointer;transition:background .15s}
+.interruptor input::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .15s}
+.interruptor input:checked{background:var(--teal)}
+.interruptor input:checked::after{left:17px}
+/* aviso de IA (Reglamento UE 2024/1689, art. 50) */
+.aviso-ia{background:var(--navy-2);color:#cdd7e6;font-size:13px;padding:7px 24px;display:flex;gap:8px;align-items:center;justify-content:center;text-align:center}
+.aviso-ia b{color:#fff;font-weight:600}
+
+/* ---------- disposición ---------- */
+main{display:grid;grid-template-columns:250px minmax(0,1fr);gap:22px;max-width:1180px;margin:0 auto;padding:22px 24px 40px}
+@media (max-width:860px){main{grid-template-columns:1fr;padding:14px 12px 32px;gap:14px}aside{order:2}}
+.col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;box-shadow:var(--shadow)}
+@media (max-width:860px){.card{padding:14px 14px}}
+h2.tit,aside h2{font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:0 0 10px;font-weight:650}
 #historial{list-style:none;margin:0;padding:0}
-#historial li{padding:8px 10px;border-radius:8px;cursor:pointer;font-size:13.5px;display:flex;gap:8px;justify-content:space-between}
-#historial li:hover,#historial li.sel{background:var(--accent-soft)}
+#historial li{padding:8px 10px;border-radius:10px;cursor:pointer;font-size:13.5px;display:flex;gap:8px;justify-content:space-between}
+#historial li:hover,#historial li.sel{background:var(--blue-soft)}
 #historial .t{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
-textarea{width:100%;min-height:72px;resize:vertical;font:inherit;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
-select,input[type=date],input[type=password]{font:inherit;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.vacio{color:var(--muted);text-align:center;padding:26px 10px}
+
+/* ---------- pregunta ---------- */
+.composer textarea{width:100%;min-height:64px;resize:vertical;font:inherit;font-size:16px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.composer textarea:focus{outline:2px solid var(--blue);outline-offset:-1px;background:var(--panel)}
 .fila{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
 .fila label{font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center}
+select,input[type=date],input[type=password]{font:inherit;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 .ejemplos{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
-.ejemplos button{font-size:12.5px;padding:4px 10px;border-radius:99px;color:var(--muted)}
-.col{display:flex;flex-direction:column;gap:16px;min-width:0}
-/* etapas */
+.ejemplos button{font-size:13px;padding:5px 12px;border-radius:99px;color:var(--muted);background:var(--panel);text-align:left}
+@media (max-width:860px){.atajo{display:none}}
+.ejemplos button:hover{border-color:var(--blue);color:var(--blue)}
+.ajustes{border-top:1px dashed var(--line);margin-top:12px;padding-top:2px}
+.ajustes .etq{font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:650}
+
+/* ---------- conversación ---------- */
+.burbuja{align-self:flex-end;max-width:min(560px,88%);background:var(--blue);color:#fff;padding:11px 16px;border-radius:18px 18px 4px 18px;font-size:15.5px;box-shadow:var(--shadow)}
+.burbuja .meta{display:block;font-size:12px;color:#d6e2fd;margin-top:3px}
+.respuesta-card{border-top-left-radius:4px}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:650;padding:3px 11px;border-radius:99px}
+.b-ok{background:var(--teal-soft);color:var(--teal-ink)} .b-warn{background:var(--warn-soft);color:var(--warn)} .b-bad{background:var(--bad-soft);color:var(--bad)}
+.b-info{background:var(--blue-soft);color:var(--accent)}
+.b-mem{background:var(--teal-soft);color:var(--teal-ink)}
+.respuesta{font-size:18px;line-height:1.6;margin:10px 0 4px}
+@media (max-width:860px){.respuesta{font-size:16.5px}}
+sup.cita{font-size:11.5px;font-weight:700;color:var(--accent);cursor:pointer;padding:0 2px}
+h3.sub{font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:16px 0 4px;font-weight:650}
+.lista{margin:4px 0 0;padding-left:20px}
+.aviso{background:var(--warn-soft);color:var(--warn);border-radius:10px;padding:8px 12px;font-size:13.5px;margin-top:10px}
+.nota{color:var(--muted);font-size:13px;margin-top:8px}
+/* pasos superados (como en el póster) */
+.pasos{display:flex;gap:6px 14px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.paso{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+.paso i{font-style:normal;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:11px;border:1.5px solid var(--line)}
+.paso.hecho{color:var(--ink)} .paso.hecho i{background:var(--teal);border-color:var(--teal);color:#fff}
+.paso.activo{color:var(--ink)} .paso.activo i{border-color:var(--blue);border-top-color:transparent;animation:gira .8s linear infinite}
+@keyframes gira{to{transform:rotate(360deg)}}
+.pensando{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:14px}
+.pensando .t{margin-left:auto;font-variant-numeric:tabular-nums;font-size:13px}
+
+/* ---------- fuentes ---------- */
+.fuente{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:10px;background:var(--panel)}
+.fuente.citada{border-color:var(--blue);box-shadow:inset 3px 0 0 var(--blue)}
+.fuente.foco{box-shadow:0 0 0 3px var(--blue-soft)}
+.fuente .cab{display:flex;gap:8px;align-items:baseline}
+.fuente .cab .tit{flex:1;min-width:0}
+.fuente .num{font-family:var(--mono);font-weight:700;color:var(--accent)}
+.fuente .tit{font-weight:650}
+.fuente .meta{color:var(--muted);font-size:12.5px}
+.fuente .acc{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:6px;font-size:13.5px}
+.fuente .etq{flex:none;font-size:11.5px;color:var(--accent);background:var(--blue-soft);border-radius:99px;padding:1px 8px}
+.fuente pre{white-space:pre-wrap;font:13px/1.5 var(--mono);margin:8px 0 0;color:var(--muted);display:none}
+.fuente.abierta pre{display:block}
+.barra{height:5px;background:var(--line);border-radius:3px;width:80px;overflow:hidden;display:inline-block}
+.barra i{display:block;height:100%;background:var(--blue)}
+
+/* ---------- vista técnica ---------- */
 .etapas{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
 @media (max-width:640px){.etapas{grid-template-columns:repeat(2,1fr)}}
 .etapa{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg)}
 .etapa .n{font-size:12px;color:var(--muted)}
 .etapa .nom{font-weight:600;font-size:14px}
 .etapa .tt{font-family:var(--mono);font-size:12.5px;color:var(--muted)}
-.etapa.activa{border-color:var(--accent);background:var(--accent-soft)}
-.etapa.activa .nom::after{content:"";display:inline-block;width:7px;height:7px;margin-left:7px;border-radius:50%;background:var(--accent);animation:lat 1s infinite}
+.etapa.activa{border-color:var(--blue);background:var(--blue-soft)}
+.etapa.activa .nom::after{content:"";display:inline-block;width:7px;height:7px;margin-left:7px;border-radius:50%;background:var(--blue);animation:lat 1s infinite}
 .etapa.hecha .nom{color:var(--ok)}
 @keyframes lat{50%{opacity:.2}}
 .reloj{display:flex;align-items:baseline;gap:10px;margin-bottom:12px}
 .reloj .big{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums}
 .reloj .lbl{color:var(--muted);font-size:13px}
-/* resultado */
-.badge{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px}
-.b-ok{background:var(--ok-soft);color:var(--ok)} .b-warn{background:var(--warn-soft);color:var(--warn)} .b-bad{background:var(--bad-soft);color:var(--bad)}
-.b-info{background:var(--accent-soft);color:var(--accent)}
-.pregunta{font-size:13.5px;color:var(--muted);margin-bottom:6px}
-.respuesta{font-size:17px;line-height:1.6;margin:8px 0 4px}
-sup.cita{font-size:11.5px;font-weight:700;color:var(--accent);cursor:pointer;padding:0 2px}
-.lista{margin:6px 0 0;padding-left:20px}
-.aviso{background:var(--warn-soft);color:var(--warn);border-radius:8px;padding:8px 12px;font-size:13.5px;margin-top:10px}
-.fuente{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px}
-.fuente.citada{border-color:var(--accent)}
-.fuente.foco{box-shadow:0 0 0 3px var(--accent-soft)}
-.fuente .cab{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.fuente .num{font-family:var(--mono);font-weight:700;color:var(--accent)}
-.fuente .meta{color:var(--muted);font-size:12.5px}
-.fuente pre{white-space:pre-wrap;font:13px/1.5 var(--mono);margin:8px 0 0;color:var(--muted);display:none}
-.fuente.abierta pre{display:block}
-.fuente .der{display:inline-flex;gap:10px;align-items:center;white-space:nowrap;margin-left:auto}
-.barra{height:5px;background:var(--line);border-radius:3px;width:90px;overflow:hidden}
-.barra i{display:block;height:100%;background:var(--accent)}
+.tec-tag{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--teal-ink);background:var(--teal-soft);border-radius:6px;padding:1px 7px;margin-left:6px;vertical-align:middle}
 table{border-collapse:collapse;width:100%;font-size:13px}
 th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line)}
 th{color:var(--muted);font-weight:600}
-table.horario td,table.horario th{border:1px solid var(--line);text-align:center;width:18%;font-size:12.5px}
-table.horario td:first-child{width:8%;color:var(--muted)}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .kv{display:flex;flex-wrap:wrap;gap:6px}
 .kv span{font-size:12.5px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:2px 8px}
 .kv b{font-weight:600}
-.vacio{color:var(--muted);text-align:center;padding:40px 10px}
-.error{background:var(--bad-soft);color:var(--bad);border-radius:8px;padding:10px 12px}
-.oculto{display:none!important}
-dialog{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);padding:22px;max-width:420px;width:calc(100% - 32px)}
-dialog::backdrop{background:rgba(0,0,0,.35)}
+/* horario */
+.horario-wrap{overflow-x:auto}
+table.horario{min-width:520px;table-layout:fixed}
+table.horario td,table.horario th{border:1px solid var(--line);text-align:center;width:18%;font-size:12.5px}
+table.horario td:first-child{width:8%;color:var(--muted)}
+/* ticket */
+.ticket{margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--bg)}
+.ticket textarea{width:100%;min-height:180px;resize:vertical;font:13px/1.5 var(--mono);padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+.error{background:var(--bad-soft);color:var(--bad);border-radius:10px;padding:10px 12px}
+footer{max-width:1180px;margin:0 auto;padding:0 24px 28px;color:var(--muted);font-size:12.5px;text-align:center}
+/* diálogos */
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);padding:22px;max-width:420px;width:calc(100% - 32px)}
+dialog::backdrop{background:rgba(11,31,58,.45)}
 dialog input{width:100%;margin:10px 0}
 .perfiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0 6px}
 .perfiles button{text-align:left;padding:10px 12px}
-.perfiles button.sel{border-color:var(--accent);background:var(--accent-soft)}
+.perfiles button.sel{border-color:var(--blue);background:var(--blue-soft)}
 .perfiles .nodecir{grid-column:1/-1;color:var(--muted)}
-.ticket{margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--bg)}
-.ticket textarea{min-height:180px;font:13px/1.5 var(--mono);background:var(--panel)}
-.b-mem{background:var(--ok-soft);color:var(--ok)}
-.nota{color:var(--muted);font-size:13px;margin-top:6px}
 #dlgDoc{max-width:760px}
 #dlgCuenta{max-width:540px}
-#docBody{max-height:60vh;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 14px;background:var(--bg);margin-top:10px}
+#docBody{max-height:60vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px 14px;background:var(--bg);margin-top:10px}
 #docBody h3{font-size:15px;margin:14px 0 4px}
 #docBody .sec{border-radius:8px;padding:2px 8px;margin:0 -8px}
-#docBody .sec.cit{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent)}
-.fuente .meta a{color:var(--accent)}
+#docBody .sec.cit{background:var(--blue-soft);box-shadow:inset 3px 0 0 var(--blue)}
 </style>
 </head>
 <body>
 <header>
-  <div><h1>Asistente académico ETSEIB</h1><div class="sub">Prototipo de la alternativa B · diagnosticador, agentes por dominio, herramienta de plazos y supervisor · modelo local</div></div>
+  <div class="marca">
+    <div class="logo" aria-hidden="true">S</div>
+    <div><h1>ETSEIB <span>Solve</span></h1><div class="sub">Asistente académico con IA · ETSEIB · UPC</div></div>
+  </div>
   <div class="grow"></div>
   <button class="pill" id="pillPerfil" title="Cambiar tu perfil">Perfil: sin indicar</button>
-  <span class="pill" id="estado"><span class="dot"></span><span>Conectando…</span></span>
-  <button id="btnToken" title="Cambiar el token de acceso">Token</button>
+  <span class="pill solo-tec" id="estado"><span class="dot"></span><span>Conectando…</span></span>
+  <label class="interruptor" title="Muestra las etapas, los tiempos, la fecha simulada y la traza de cada consulta">
+    <input type="checkbox" id="vistaTecnica"> Vista técnica</label>
+  <button class="pill" id="btnToken" title="Cambiar el token de acceso">Token</button>
 </header>
+<div class="aviso-ia" role="note"><span>🤖</span><span><b>Responde una IA.</b> Las respuestas son orientativas: comprueba cada dato en su fuente oficial. Las decisiones sobre tu caso las toma la universidad.</span></div>
 
 <main>
   <aside class="col">
     <div class="card">
-      <h2>Consultas recientes</h2>
+      <h2>Tus consultas</h2>
       <ul id="historial"><li class="vacio" style="cursor:default">Todavía no hay consultas</li></ul>
     </div>
   </aside>
 
   <section class="col">
-    <div class="card">
-      <h2>Pregunta</h2>
-      <textarea id="consulta" placeholder="Escribe una consulta como lo haría un estudiante…"></textarea>
+    <div class="card composer">
+      <h2 class="tit" id="lblConsulta">¿Qué quieres saber?</h2>
+      <textarea id="consulta" aria-labelledby="lblConsulta" placeholder="Pregunta sobre matrícula, plazos, movilidad o normativa… en catalán, castellano o inglés"></textarea>
       <div class="ejemplos" id="ejemplos"></div>
       <div class="fila">
-        <label>Perfil
-          <select id="perfil">
-            <option value="">sin indicar</option><option value="grado">grado</option><option value="master">máster</option>
-            <option value="doctorado">doctorado</option><option value="movilidad_entrante">movilidad entrante</option>
-            <option value="movilidad_saliente">movilidad saliente</option>
-          </select></label>
-        <label title="Fecha que el asistente toma como 'hoy' para calcular si un plazo está abierto">Fecha simulada
-          <input type="date" id="hoy"></label>
-        <label title="Sin supervisor: la respuesta del agente se muestra tal cual, sin reglas ni verificación final (para probar el modelo)">
-          <input type="checkbox" id="supervisor" checked> Supervisor</label>
+        <span class="nota solo-est" style="margin:0">Cada dato con su fuente oficial<span class="atajo"> · Ctrl + Intro para enviar</span></span>
         <div class="grow"></div>
         <button class="primary" id="enviar">Preguntar</button>
       </div>
+      <div class="ajustes solo-tec">
+        <div class="fila">
+          <span class="etq">Vista técnica</span>
+          <label>Perfil
+            <select id="perfil">
+              <option value="">sin indicar</option><option value="grado">grado</option><option value="master">máster</option>
+              <option value="doctorado">doctorado</option><option value="movilidad_entrante">movilidad entrante</option>
+              <option value="movilidad_saliente">movilidad saliente</option>
+            </select></label>
+          <label title="Fecha que el asistente toma como 'hoy' para calcular si un plazo está abierto">Fecha simulada
+            <input type="date" id="hoy"></label>
+          <label title="Sin supervisor: la respuesta del agente se muestra tal cual, sin reglas ni verificación final (para probar el modelo)">
+            <input type="checkbox" id="supervisor" checked> Supervisor</label>
+        </div>
+      </div>
     </div>
 
-    <div class="card oculto" id="progreso">
+    <div class="card oculto solo-tec" id="progreso">
       <div class="reloj"><span class="big" id="reloj">0,0 s</span><span class="lbl" id="relojLbl">en cola</span></div>
       <div class="etapas" id="etapas"></div>
     </div>
@@ -155,6 +228,7 @@ dialog input{width:100%;margin:10px 0}
     <div id="resultado" class="col"></div>
   </section>
 </main>
+<footer>ETSEIB Solve · prototipo del proyecto de Gestión de Proyectos · ETSEIB – UPC. El asistente orienta y no decide: no accede a tu expediente ni envía nada por ti.</footer>
 
 <dialog id="dlgPerfil">
   <h2 style="margin:0 0 4px;font-size:17px">¿Qué estudias?</h2>
@@ -176,13 +250,13 @@ dialog input{width:100%;margin:10px 0}
   <h2 style="margin:0;font-size:17px" id="docTitle">Documento</h2>
   <div class="nota" id="docMeta"></div>
   <div id="docBody"></div>
-  <div class="fila" style="justify-content:flex-end"><a id="docLink" target="_blank" rel="noopener" style="color:var(--accent);font-size:13.5px">Abrir en la web oficial ↗</a><div class="grow"></div><button id="docClose">Cerrar</button></div>
+  <div class="fila" style="justify-content:flex-end"><a id="docLink" target="_blank" rel="noopener" style="font-size:13.5px">Abrir en la web oficial ↗</a><div class="grow"></div><button id="docClose">Cerrar</button></div>
 </dialog>
 
 <dialog id="dlgToken">
   <form method="dialog" id="frmToken">
     <h2 style="margin:0 0 4px;font-size:17px">Token de acceso</h2>
-    <div class="sub" style="color:var(--muted);font-size:13.5px">Pega tu token personal (lo crea quien administra el portátil con <code>server.py token new</code>). Solo se guarda en este navegador.</div>
+    <div style="color:var(--muted);font-size:13.5px">Pega tu token personal (lo crea quien administra el servidor con <code>server.py token new</code>). Solo se guarda en este navegador.</div>
     <input type="password" id="inpToken" autocomplete="off" placeholder="token">
     <div class="fila" style="justify-content:flex-end"><button value="cancel" formnovalidate>Cancelar</button><button class="primary" value="ok">Guardar</button></div>
   </form>
@@ -191,16 +265,17 @@ dialog input{width:100%;margin:10px 0}
 <script>
 "use strict";
 // API keys in English (server/server.py); everything the viewer reads stays in Spanish.
-const STAGES = [["memory","Memoria","¿ya se respondió una pregunta equivalente? (respuestas verificadas)"],
-                ["diagnosis","Diagnóstico","clasifica dominio, tipo, idioma y perfil"],
-                ["retrieval","Recuperación","busca fragmentos vigentes (BM25 + embeddings)"],
-                ["drafting","Redacción","el agente responde citando [n]"],
-                ["verification","Verificación","el supervisor comprueba el respaldo"]];
-const EXAMPLES = ["¿Hasta cuándo puedo modificar la matrícula?", "¿Cuántos créditos mínimos tengo que matricular?",
+// [id, technical name, student-facing name, description]
+const STAGES = [["memory","Memoria","Memoria","¿ya se respondió una pregunta equivalente? (respuestas verificadas)"],
+                ["diagnosis","Diagnóstico","Diagnóstico","clasifica dominio, tipo, idioma y perfil"],
+                ["retrieval","Recuperación","Normativa","busca fragmentos vigentes (BM25 + embeddings)"],
+                ["drafting","Redacción","Redacta y cita","el agente responde citando [n]"],
+                ["verification","Verificación","Supervisor","el supervisor comprueba el respaldo"]];
+const EXAMPLES = ["¿Hasta cuándo puedo darme de baja de una asignatura del Q1?", "¿Hasta cuándo puedo modificar la matrícula?",
                   "Propónme un horario por la mañana y con el viernes libre",
                   "¿Hasta cuándo puedo anular la matrícula? ¿Y cuántos créditos mínimos tengo que matricular?",
                   "¿Quién firma el Learning Agreement?", "Quiero hablar con una persona de secretaría"];
-const STATUS_ES = {queued: "en cola", running: "procesando en el portátil", done: "latencia total", error: "error"};
+const STATUS_ES = {queued: "en cola", running: "procesando en el servidor", done: "latencia total", error: "error"};
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const sec = x => (x == null ? "–" : x.toFixed(1).replace(".", ",") + " s");
@@ -208,7 +283,16 @@ const store = {get: k => { try { return localStorage.getItem(k); } catch (e) { r
                set: (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) {} }};
 const PROFILES = [["grado","Grado"],["master","Máster"],["doctorado","Doctorado"],
                   ["movilidad_entrante","Movilidad entrante"],["movilidad_saliente","Movilidad saliente (Erasmus…)"]];
-let token = store.get("assistant_token") || "", authRequired = true, timer = null, current = null;
+let token = store.get("assistant_token") || "", authRequired = true, timer = null, current = null, lastJob = null;
+
+// ---- vista técnica: etapas, tiempos, fecha simulada, supervisor y traza; se recuerda en el navegador ----
+function setTechnical(on) {
+  document.body.classList.toggle("tecnica", on);
+  $("vistaTecnica").checked = on;
+  store.set("assistant_technical", on ? "1" : null);
+  if (lastJob) { if (lastJob.status === "done" || lastJob.status === "error") drawResult(lastJob); else drawProgress(lastJob); }
+}
+$("vistaTecnica").onchange = () => setTechnical($("vistaTecnica").checked);
 
 // ---- perfil: de la cuenta (con permiso) o, si no, solo cuando la respuesta depende de él ----
 function setProfile(p, keep = true) {
@@ -289,7 +373,7 @@ async function health() {
       `${mock ? "" : " · Ollama " + esc(s.ollama)} · ${s.fragments} fragmentos${s.queued ? " · " + s.queued + " en cola" : ""}` +
       `${s.memory ? ` · memoria ${s.memory.entries} (${s.memory.hits} reutilizadas)` : ""}</span>`;
     return s;
-  } catch (e) { p.innerHTML = `<span class="dot bad"></span><span>Sin conexión con el portátil</span>`; return null; }
+  } catch (e) { p.innerHTML = `<span class="dot bad"></span><span>Sin conexión con el servidor</span>`; return null; }
 }
 
 async function loadHistory() {
@@ -304,13 +388,19 @@ async function loadHistory() {
   } catch (e) {}
 }
 
-function drawStages(j) {
+// duration of every stage the query went through, from the server's stage timestamps
+function stageTimes(j) {
   const dur = {}, st = j.stages || [];
   st.forEach(([n, t], i) => {
     const end = i + 1 < st.length ? st[i + 1][1] : (j.status === "running" ? null : j.latency_s);
     dur[n] = end == null ? null : end - t;
   });
-  $("etapas").innerHTML = STAGES.map(([id, name, desc], i) => {
+  return dur;
+}
+
+function drawStages(j) {
+  const dur = stageTimes(j);
+  $("etapas").innerHTML = STAGES.map(([id, name, , desc], i) => {
     const seen = id in dur, active = j.status === "running" && j.stage === id;
     const hit = id === "memory" && j.status === "done" && (j.detail || {}).route === "memory";
     const t = active ? "en curso" : hit ? "encontrada" : seen ? (id === "memory" && j.status === "done" ? "no está" : sec(dur[id])) : (j.status === "done" ? "no aplica" : "");
@@ -319,49 +409,87 @@ function drawStages(j) {
   }).join("");
 }
 
+// student view: the steps the query has passed, as on the poster (✓ Diagnóstico ✓ Normativa ✓ Supervisor)
+function stepsHtml(j, live) {
+  const dur = stageTimes(j), memoryHit = (j.detail || {}).route === "memory";
+  const steps = STAGES.filter(([id]) => id !== "memory" || memoryHit).filter(([id]) => live || id in dur);
+  if (!steps.length) return "";
+  return `<div class="pasos" ${live ? 'style="border:none;padding:0;margin:0"' : ""}>` + steps.map(([id, , label, desc]) => {
+    const active = live && j.stage === id, done = id in dur && !active;
+    return `<span class="paso ${active ? "activo" : done ? "hecho" : ""}" title="${esc(desc)}"><i>${done ? "✓" : ""}</i>${label}</span>`;
+  }).join("") + `</div>`;
+}
+
+function questionHtml(j) {
+  const meta = [j.profile && "perfil " + j.profile, document.body.classList.contains("tecnica") && j.today && "fecha " + j.today].filter(Boolean).join(" · ");
+  return `<div class="burbuja">${esc(j.query)}${meta ? `<span class="meta">${esc(meta)}</span>` : ""}</div>`;
+}
+
 function drawProgress(j) {
+  lastJob = j;
   $("progreso").classList.remove("oculto");
   $("reloj").textContent = j.status === "queued" ? "–" : sec(j.status === "running" ? j.elapsed_s : j.latency_s);
   $("relojLbl").textContent = j.status === "queued" ? `en cola${j.ahead ? " · " + j.ahead + " por delante" : ""}` : (STATUS_ES[j.status] || j.status);
   drawStages(j);
+  if (j.status === "queued" || j.status === "running") {
+    const msg = j.status === "queued" ? `En cola${j.ahead ? ` · ${j.ahead} por delante` : ""}…` : "Buscando en la normativa oficial…";
+    $("resultado").innerHTML = questionHtml(j) +
+      `<div class="card respuesta-card solo-est"><div class="pensando"><span>${msg}</span>` +
+      `<span class="t">${j.status === "running" ? sec(j.elapsed_s) : ""}</span></div>` +
+      `<div style="margin-top:10px">${stepsHtml(j, true)}</div></div>`;
+  }
 }
 
 const withCitations = t => esc(t).replace(/\[(\d+)\]/g, (_, n) => `<sup class="cita" data-n="${n}">[${n}]</sup>`);
+const nextSteps = r => (r.next_actions || []).length ?
+  `<h3 class="sub">Siguientes pasos</h3><ul class="lista">${r.next_actions.map(a => `<li>${withCitations(a)}</li>`).join("")}</ul>` : "";
+
+function sourceHtml(f, cited, max) {
+  return `<div class="fuente ${cited ? "citada" : "solo-tec"}" id="f${f.n}"><div class="cab"><span class="num">[${f.n}]</span>` +
+    `<span class="tit">${esc(f.source)}</span>${cited ? `<span class="etq">citada</span>` : ""}</div>` +
+    `<div class="meta">${esc(f.section)}<span class="solo-tec"> · v${esc(f.version)}</span></div>` +
+    `<div class="acc"><button class="link" data-doc="${esc(f.id)}" data-sec="${esc(f.section)}">Abrir documento</button>` +
+    (f.url ? `<a href="${esc(f.url)}" target="_blank" rel="noopener">Web oficial ↗</a>` : "") +
+    `<button class="link solo-tec" data-abrir="${f.n}">ver fragmento</button>` +
+    `<span class="solo-tec barra" title="puntuación ${f.score}"><i style="width:${Math.round(100 * f.score / max)}%"></i></span></div>` +
+    `<pre>${esc(f.text)}</pre></div>`;
+}
 
 function drawResult(j) {
+  lastJob = j;
   const r = j.result || {}, d = j.detail || {}, rec = j.retrieved || [];
   const cited = new Set(r.citations || []);
-  let h = `<div class="card"><div class="pregunta">${esc(j.query)}${j.profile ? " · perfil " + esc(j.profile) : ""}${j.today ? " · fecha " + esc(j.today) : ""}</div>`;
+  let h = questionHtml(j) + `<div class="card respuesta-card">`;
   if (j.status === "error") { $("resultado").innerHTML = h + `<div class="error">${esc(j.error)}</div></div>`; return; }
   if (r.action === "answer" && r.from_memory) {
     const m = r.from_memory;
-    h += `<span class="badge b-mem">Respuesta de la memoria · verificada el ${esc(m.answered_on)}</span>`;
-    h += `<div class="respuesta">${withCitations(r.answer)}</div>`;
-    if ((r.next_actions || []).length) h += `<h2 style="margin-top:14px">Siguientes pasos</h2><ul class="lista">${r.next_actions.map(a => `<li>${withCitations(a)}</li>`).join("")}</ul>`;
-    h += `<div class="nota">Ya se respondió una pregunta equivalente («${esc(m.original_query)}») y el supervisor la aprobó. ` +
-         `Ahorro: unos ${Math.round(m.latency_saved_s)} s de modelo. <button class="link" id="sinMemoria">¿No es lo que buscabas? Pregunta al modelo de nuevo</button></div>`;
+    h += `<span class="badge b-mem">✓ Respuesta ya verificada · ${esc(m.answered_on)}</span>`;
+    h += `<div class="respuesta">${withCitations(r.answer)}</div>` + nextSteps(r);
+    h += `<div class="nota">Ya se respondió una pregunta equivalente («${esc(m.original_query)}») y el supervisor la aprobó` +
+         `<span class="solo-tec">. Ahorro: unos ${Math.round(m.latency_saved_s)} s de modelo</span>. ` +
+         `<button class="link" id="sinMemoria">¿No es lo que buscabas? Pregunta al modelo de nuevo</button></div>`;
   } else if (r.action === "answer") {
     const dec = (d.supervisor || {}).decision, ok = dec === "answer";
-    h += `<span class="badge ${ok ? "b-ok" : "b-warn"}">${ok ? "Respuesta verificada" : dec === "off" ? "Sin verificar · supervisor desactivado" : "Respuesta con advertencia"}</span>`;
+    h += `<span class="badge ${ok ? "b-ok" : "b-warn"}">${ok ? "✓ Respuesta verificada por el supervisor" : dec === "off" ? "Sin verificar · supervisor desactivado" : "Respuesta con advertencia"}</span>`;
     h += `<div class="respuesta">${withCitations(r.answer)}</div>`;
     if (r.schedule) h += scheduleHtml(r.schedule, r.next_actions || []);
-    else if ((r.next_actions || []).length) h += `<h2 style="margin-top:14px">Siguientes pasos</h2><ul class="lista">${r.next_actions.map(a => `<li>${withCitations(a)}</li>`).join("")}</ul>`;
+    else h += nextSteps(r);
     (r.warnings || []).forEach(a => h += `<div class="aviso">⚠ ${esc(a)}</div>`);
     if ((r.needs_profile || []).length && !j.profile) {   // the profile is asked only when the answer depends on it
-      h += `<div class="ticket"><h2>Esta respuesta depende de lo que estudias. ¿Me lo dices para afinarla?</h2><div class="fila">` +
+      h += `<div class="ticket"><div style="font-weight:600">Esta respuesta depende de lo que estudias. ¿Me lo dices para afinarla?</div><div class="fila">` +
         (account ? `<button class="primary" data-perfil="__cuenta">Usar el de mi cuenta</button>` : "") +
         PROFILES.map(([v, n]) => `<button data-perfil="${v}">${n}</button>`).join("") + `</div></div>`;
     }
   } else if (r.action === "block" || r.action === "out_of_scope") {
     h += `<span class="badge b-info">${r.action === "block" ? "No puedo hacerlo" : "Fuera de ámbito"}</span><div class="respuesta">${esc(r.message)}</div>`;
   } else if (r.action === "clarify") {
-    h += `<span class="badge b-info">Pide aclaración</span><div class="respuesta">${esc(r.question)}</div>`;
+    h += `<span class="badge b-info">? Necesito un dato más</span><div class="respuesta">${esc(r.question)}</div>`;
   } else if (r.action === "escalate") {
-    h += `<span class="badge b-bad">Necesita una persona</span><div class="respuesta">Esta consulta la tiene que resolver <b>${esc(r.recommended_unit)}</b>.</div>`;
+    h += `<span class="badge b-bad">↗ Necesita una persona</span><div class="respuesta">Esta consulta la tiene que resolver <b>${esc(r.recommended_unit)}</b>.</div>`;
     h += `<div class="kv" style="margin-top:8px">${(r.reasons || []).map(m => `<span>motivo: <b>${esc(m)}</b></span>`).join("")}</div>`;
     if (j.ticket_status === "accepted" && r.ticket_text) {
-      h += `<div class="ticket"><h2>Borrador del ticket · revísalo antes de enviarlo</h2><textarea id="txtTicket">${esc(r.ticket_text)}</textarea>` +
-           `<div class="fila"><span class="nota" style="margin:0">El asistente no envía nada: cópialo en el formulario de la secretaría o en un correo.</span>` +
+      h += `<div class="ticket"><h3 class="sub" style="margin-top:0">Borrador del ticket · revísalo antes de enviarlo</h3><textarea id="txtTicket">${esc(r.ticket_text)}</textarea>` +
+           `<div class="fila"><span class="nota" style="margin:0">El asistente nunca lo envía por ti: cópialo en el formulario de la secretaría o en un correo.</span>` +
            `<div class="grow"></div><button class="primary" id="copiarTicket">Copiar</button></div></div>`;
     } else if (j.ticket_status === "declined") {
       h += `<div class="nota">De acuerdo, no se ha preparado ningún borrador. <button class="link" data-ticket="1">Prepararlo ahora</button></div>`;
@@ -371,23 +499,23 @@ function drawResult(j) {
            `<div class="fila"><button class="primary" data-ticket="1">Sí, prepáralo</button><button data-ticket="0">No, gracias</button></div></div>`;
     }
   }
-  h += `</div>`;
+  h += stepsHtml(j, false) + `</div>`;
 
   if (rec.length) {
-    const max = Math.max(...rec.map(f => f.score)) || 1;
-    h += `<div class="card"><h2>Fuentes recuperadas (${rec.length}) · las citadas, resaltadas</h2>` + rec.map(f =>
-      `<div class="fuente ${cited.has(f.n) ? "citada" : ""}" id="f${f.n}"><div class="cab"><span class="num">[${f.n}]</span>` +
-      `<b>${esc(f.source)}</b><span class="meta">· ${esc(f.section)} · v${esc(f.version)}</span><span class="der">` +
-      `<span class="barra" title="puntuación ${f.score}"><i style="width:${Math.round(100 * f.score / max)}%"></i></span>` +
-      `<button class="link" data-abrir="${f.n}">ver fragmento</button><button class="link" data-doc="${esc(f.id)}" data-sec="${esc(f.section)}">abrir documento</button></span></div>` +
-      `${f.url ? `<div class="meta"><a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.url)}</a></div>` : ""}<pre>${esc(f.text)}</pre></div>`).join("") + `</div>`;
+    const max = Math.max(...rec.map(f => f.score)) || 1, nCited = rec.filter(f => cited.has(f.n)).length;
+    // student view: only the cited sources; technical view: everything retrieved, with scores
+    if (nCited || document.body.classList.contains("tecnica"))
+      h += `<div class="card"><h2 class="tit"><span class="solo-est">Fuentes oficiales citadas (${nCited})</span>` +
+        `<span class="solo-tec">Fuentes recuperadas (${rec.length}) · las citadas, resaltadas</span></h2>` +
+        rec.map(f => sourceHtml(f, cited.has(f.n), max)).join("") + `</div>`;
   }
 
   const dg = d.diagnosis || {}, calls = j.llm_calls || [];
   const deadlines = [...new Set(rec.flatMap(f => [...f.text.matchAll(/(\d{4}-\d{2}-\d{2} a \d{4}-\d{2}-\d{2}) \[([^\]]+)\]/g)].map(m => m[1] + " → " + m[2])))];
-  h += `<div class="card"><h2>Cómo se ha llegado aquí</h2><div class="kv">` +
+  h += `<div class="card solo-tec"><h2 class="tit">Cómo se ha llegado aquí<span class="tec-tag">vista técnica</span></h2><div class="kv">` +
     [["dominio", "domain"], ["tipo", "tipo"], ["idioma", "language"], ["perfil", "profile"]].map(([es, k]) => `<span>${es}: <b>${esc(dg[k] ?? "–")}</b></span>`).join("") +
     `<span>ruta: <b>${esc(d.route)}</b></span>${d.faq ? `<span>FAQ: <b>${esc(d.faq)}</b></span>` : ""}` +
+    (d.rules || []).map(x => `<span>regla ${esc(x.rule)}: <b>${esc(x.effect)}</b></span>`).join("") +
     deadlines.map(p => `<span>herramienta de plazos: <b>${esc(p)}</b></span>`).join("") +
     (d.subqueries || []).map(q => `<span>subpregunta: <b>${esc(q)}</b></span>`).join("") +
     (d.schedule ? `<span>herramienta de horarios: <b>${d.schedule.checked} combinaciones, ${d.schedule.valid} sin solapes</b></span>` +
@@ -395,9 +523,9 @@ function drawResult(j) {
       `<span>comprobación en la fuente: <b>${d.schedule.verified ? "sin solapes" : "falla"}</b></span>` : "") +
     `${d.supervisor ? `<span>supervisor: <b>${esc(d.supervisor.decision)}</b>${(d.supervisor.reasons || []).length ? " (" + esc(d.supervisor.reasons.join(", ")) + ")" : ""}</span>` : ""}</div>`;
   if (calls.length) {
-    h += `<table style="margin-top:12px"><tr><th>Llamada al modelo</th><th>Modelo</th><th class="num">Tokens entrada</th><th class="num">Tokens salida</th><th class="num">Tiempo</th><th class="num">tok/s</th></tr>` +
+    h += `<div style="overflow-x:auto"><table style="margin-top:12px"><tr><th>Llamada al modelo</th><th>Modelo</th><th class="num">Tokens entrada</th><th class="num">Tokens salida</th><th class="num">Tiempo</th><th class="num">tok/s</th></tr>` +
       calls.map(c => `<tr><td>${esc(c.task)}</td><td>${esc(c.model)}</td><td class="num">${c.tokens_prompt}</td><td class="num">${c.tokens_gen}</td>` +
-        `<td class="num">${sec(c.s_total)}</td><td class="num">${c.s_gen ? (c.tokens_gen / c.s_gen).toFixed(1) : "–"}</td></tr>`).join("") + `</table>`;
+        `<td class="num">${sec(c.s_total)}</td><td class="num">${c.s_gen ? (c.tokens_gen / c.s_gen).toFixed(1) : "–"}</td></tr>`).join("") + `</table></div>`;
   }
   $("resultado").innerHTML = h + `</div>`;
   $("resultado").querySelectorAll("[data-ticket]").forEach(b => b.onclick = async () => {
@@ -448,7 +576,7 @@ async function follow(id) {
     const j = await api("GET", "/v1/queries/" + id);
     drawProgress(j);
     if (j.status === "queued" || j.status === "running") {
-      $("resultado").innerHTML = ""; $("enviar").disabled = true; store.set("assistant_pending", id);
+      $("enviar").disabled = true; store.set("assistant_pending", id);
       timer = setTimeout(() => follow(id), 1000);
     } else { $("enviar").disabled = false; store.set("assistant_pending", null); drawResult(j); loadHistory(); health(); }
   } catch (e) {
@@ -460,7 +588,7 @@ async function follow(id) {
 
 // ---- propuestas de horario: una cuadrícula semanal por opción ----
 const DAYS_ES = ["lunes", "martes", "miércoles", "jueves", "viernes"];
-const COLORS = ["#dbe8fb", "#e5f4ec", "#fdf0d5", "#efe7fb", "#fde4e4", "#e0f3f5"];
+const COLORS = ["#dbe8fb", "#e2f6f1", "#fdf0d5", "#efe7fb", "#fde4e4", "#e0f3f5"];
 function scheduleHtml(sch, labels) {
   const codes = [...new Set(sch.options.flatMap(o => o.sessions.map(x => x.subject)))];
   const color = c => COLORS[codes.indexOf(c) % COLORS.length];
@@ -470,11 +598,11 @@ function scheduleHtml(sch, labels) {
     for (let hh = Math.min(...hours); hh < Math.max(...hours); hh++) {
       rows += `<tr><td class="num">${String(hh).padStart(2, "0")}:00</td>` + DAYS_ES.map(d => {
         const x = o.sessions.find(x => x.day === d && parseInt(x.start) <= hh && hh < parseInt(x.end));
-        return x ? `<td style="background:${color(x.subject)}"><b>${esc(x.subject)}</b> g${esc(x.group)}</td>` : "<td></td>";
+        return x ? `<td style="background:${color(x.subject)};color:#14213d"><b>${esc(x.subject)}</b> g${esc(x.group)}</td>` : "<td></td>";
       }).join("") + "</tr>";
     }
-    return `<h2 style="margin-top:14px">${esc((labels[i] || "").replace(/^(Opción \d+):/, "$1 ·"))}</h2>` +
-      `<table class="horario"><tr><th></th>${DAYS_ES.map(d => `<th>${d}</th>`).join("")}</tr>${rows}</table>`;
+    return `<h3 class="sub">${esc((labels[i] || "").replace(/^(Opción \d+):/, "$1 ·"))}</h3>` +
+      `<div class="horario-wrap"><table class="horario"><tr><th></th>${DAYS_ES.map(d => `<th>${d}</th>`).join("")}</tr>${rows}</table></div>`;
   }).join("");
 }
 
@@ -501,10 +629,13 @@ $("enviar").onclick = () => {
 $("consulta").addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("enviar").click(); });
 $("ejemplos").innerHTML = EXAMPLES.map(q => `<button>${esc(q)}</button>`).join("");
 $("ejemplos").querySelectorAll("button").forEach(b => b.onclick = () => { $("consulta").value = b.textContent; $("consulta").focus(); });
-$("hoy").value = new Date().toISOString().slice(0, 10);
+// the simulated date is a demo setting: it is remembered so it survives hiding the technical view or reloading
+$("hoy").value = store.get("assistant_today") || new Date().toISOString().slice(0, 10);
+$("hoy").onchange = () => store.set("assistant_today", $("hoy").value);
 
 const savedProfile = store.get("assistant_profile");
 setProfile(savedProfile === "none" ? "" : savedProfile, false);
+setTechnical(new URLSearchParams(location.search).has("tecnica") || store.get("assistant_technical") === "1");
 
 (async () => {
   await health(); setInterval(health, 15000);

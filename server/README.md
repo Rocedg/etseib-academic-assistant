@@ -9,7 +9,7 @@ any browser ──HTTPS──▶ Tailscale Funnel ──▶ server.py 127.0.0.1:
 - **Ollama is never exposed.** It listens only on `127.0.0.1`; the gateway runs the whole RAG pipeline locally and only answers `/v1/queries`.
 - **Personal tokens.** Every call except `/` and `/health` needs `Authorization: Bearer <token>`. Only SHA-256 hashes are stored; revoking needs no restart.
 - **Job queue.** `POST /v1/queries` returns an id immediately; the UI polls it. A query takes 90-105 s on CPU, so the queue keeps one worker and shows the position. Closing the tab does not lose the answer.
-- **Web UI** (`ui.html`, served at `/`): the four stages live (diagnosis, retrieval, drafting, verification), the answer with clickable `[n]` citations, the retrieved fragments with the deadline tool's annotations, the supervisor decision, per-call LLM statistics and a history that survives restarts.
+- **Web UI** (`ui.html`, served at `/`): the *ETSEIB Solve* look of the poster, mobile first. Students see the question, the answer with a "verified by the supervisor" badge and clickable `[n]` citations, the cited official sources (*Open document* / official website), the steps passed and, when needed, the ticket draft. A banner states that an AI answers and that answers are guidance (EU AI Act, art. 50). The **Technical view** switch in the header (remembered in the browser, or `/?tecnica=1`) adds the profile selector, the simulated date, the supervisor toggle, the live stage timings, all retrieved fragments with scores, the deadline tool, the rules that fired, per-call LLM statistics and the server status.
 
 ## Server laptop (once)
 
