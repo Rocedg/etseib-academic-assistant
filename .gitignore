@@ -15,6 +15,7 @@ trazas/
 ollama/
 models/
 *.zip
+*.bundle
 
 # OS files
 .DS_Store

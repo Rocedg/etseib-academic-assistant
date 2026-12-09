@@ -230,7 +230,7 @@ Measured on the proof of concept with the real ETSEIB regulations (final report,
 ### 1. Try it in 30 seconds (no model, any OS)
 
 ```bash
-git clone https://github.com/rocedg/etseib-academic-assistant.git
+git clone https://github.com/Rocedg/etseib-academic-assistant.git
 cd etseib-academic-assistant
 python server/server.py --mock          # open http://127.0.0.1:8080/
 ```

@@ -45,7 +45,7 @@ flowchart TD
 Useful to show the interface, to work on the UI or to check the installation on any computer:
 
 ```bash
-git clone https://github.com/rocedg/etseib-academic-assistant.git
+git clone https://github.com/Rocedg/etseib-academic-assistant.git
 cd etseib-academic-assistant
 python server/server.py --mock        # http://127.0.0.1:8080/
 ```
@@ -67,7 +67,7 @@ Fake answers with realistic stage timings, no token, nothing written to disk, li
 2. Clone the repository and run the installer from its root:
 
    ```powershell
-   git clone https://github.com/rocedg/etseib-academic-assistant.git
+   git clone https://github.com/Rocedg/etseib-academic-assistant.git
    cd etseib-academic-assistant
    powershell -ExecutionPolicy Bypass -File server\install_server.ps1
    ```
