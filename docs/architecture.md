@@ -36,7 +36,7 @@ flowchart TB
 | `assistant/agents.py` | Diagnosis (LLM, JSON schema), rule-based coordinator, FAQ, deadline tool, answering agent, supervisor, escalation table and ticket text |
 | `assistant/retrieval.py` | Hybrid index: own BM25 plus embedding cosine, fused with reciprocal rank fusion; validity, domain and profile filters; embedding cache in `data/.cache/` |
 | `assistant/corpus.py` | Reads `data/corpus/*.md`: header metadata and one fragment per `##` section (optionally split into ~150-word chunks) |
-| `assistant/schedule.py` | Schedule solver: the model extracts preferences, the code checks every group combination |
+| `assistant/schedule.py` | Schedule mode: reads the study plan and the timetables (header `kind`, `degree`, `term`), chooses the term from the date and the subjects from what the student passed or their course, and checks every group combination |
 | `assistant/memory.py` | Memory of supervisor-approved answers; invalidated when a source changes, 30-day expiry, never stores personal data |
 | `assistant/config.py` | The E4 and E5 settings as switches (`ASSISTANT_CONFIG`, `RULES`, `RAG_K`, `CHUNK_WORDS`, ...) |
 | `assistant/llm.py` | Single access layer to the model: Ollama, OpenAI-compatible API or deterministic mock |
@@ -50,6 +50,7 @@ flowchart TB
 - **The supervisor decides, not the agent.** If the sources do not back a claim, the query is escalated; an unverified answer is never shown as verified.
 - **Escalation without sending.** The assistant offers a ticket draft and the student sends it; the assistant takes no administrative action.
 - **Minimal personal data.** Profile is declared or taken from the account only with consent; no academic record; personal data in queries is masked before the model sees it.
+- **Schedules: deduce what is safe, ask the rest.** The model only extracts what the student says; the code picks the term (next enrolment period) and the subjects. If the student says what they passed or their course, the earlier quadrimesters are assumed passed and the answer says so, citing the regulation that requires failed compulsory subjects to be enrolled again. Anything else that is missing (subjects, degree, which ones when there are more than they want) is asked with a fixed question, and the reply is sent with the original question.
 - **Rules are switchable.** Every rule can be turned off on its own (`RULES=-plazos`), which is how the test bench measures each one's effect.
 
 ## Configuration presets

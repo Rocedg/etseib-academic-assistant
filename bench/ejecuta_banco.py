@@ -382,7 +382,7 @@ def main():
     ap.add_argument("--tag", default="", help="sufijo del fichero de resultados (para ablaciones)")
     ap.add_argument("--ids", help="solo estas preguntas, separadas por comas")
     ap.add_argument("--tipos", help="solo estos tipos de pregunta, separados por comas")
-    ap.add_argument("--grupo", choices=["E4", "E5_adversarial"])
+    ap.add_argument("--grupo", choices=["E4", "E5_adversarial", "E5_horario"])
     ap.add_argument("--solo", choices=["sin_supervisor"], help="el subconjunto de 20 preguntas documentales de la E4")
     ap.add_argument("--limite", type=int, help="solo las N primeras (para una prueba rápida)")
     ap.add_argument("--prompts", default="e4,e5", help="diagnóstico: prompts a comparar")

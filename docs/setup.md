@@ -168,6 +168,36 @@ Each document is a Markdown file in `data/corpus/` with a metadata header (`titl
 5. Restart the gateway. The query memory forgets every answer that relied on a changed document.
 6. Run the question bank (`python evaluate.py --today <date>`) to check nothing got worse.
 
+### Timetables and study plan
+
+The schedule mode reads two extra kinds of document, marked with three more header keys:
+
+| Key | Values | Used for |
+|---|---|---|
+| `kind` | `plan_estudios` or `horario` | Tells the schedule mode which documents to read |
+| `degree` | e.g. `GETI` | Pre-filter by degree |
+| `term` | `otoño` or `primavera` (timetables only) | Pre-filter by term |
+
+Study plan (`doc_plan_estudios_geti.md`): one section per quadrimester, title starting with `Q<n>:`, one line per subject:
+
+```markdown
+## Q4: segundo curso, cuatrimestre de primavera (GETI, obligatorias)
+- Dinámica de Sistemas (DS, 4,5 ECTS) [Dinàmica de Sistemes]
+```
+
+Timetable (`hor_horarios_geti_<term>_2026_27.md`): one section per subject with the **same abbreviation** as the plan, one line per group:
+
+```markdown
+## Dinámica de Sistemas (DS, 4,5 ECTS)
+- Grupo 10: lunes 08:00-10:00; martes 08:00-09:00
+- Grupo 20: martes 10:00-12:00; jueves 08:00-09:00
+```
+
+The timetables in the repository are examples (fictitious groups and hours). To use the official ones, copy each
+subject's groups from the ETSEIB timetables into this format, remove `(HORARIO DE EJEMPLO…)` from the title (the
+answer then stops warning that the timetable is an example), set `valid_until` to the end of the term and run
+`python validar_corpus.py data/corpus`. Another degree is added the same way, with its own plan and `degree`.
+
 ## Operation
 
 | Task | Command |

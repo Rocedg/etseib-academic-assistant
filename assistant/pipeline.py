@@ -1,5 +1,6 @@
 """Grafo determinista: memoria -> diagnosticador -> coordinador (+FAQ) -> RAG -> agent -> supervisor -> output.
 Cada paso queda en la traza (trazabilidad y depuración)."""
+import re
 import time
 from datetime import date
 
@@ -159,53 +160,114 @@ def handle_query(query: str, indice, faq: list[dict], today: date, profile: str 
     return traza
 
 
+def _clarify_schedule(sel, plan, prefs, degree, term):
+    """Preguntas del modo horario: fijas y concretas. Solo se pregunta lo que no se puede deducir."""
+    names = lambda codes: ", ".join(plan[c]["name"] for c in codes)
+    if sel["ask"] == "which":
+        return (f"En Q{sel['quad']} hay {len(sel['candidates'])} asignaturas obligatorias: {names(sel['candidates'])}. "
+                f"¿Cuáles son las {prefs['n_subjects']} que quieres hacer?")
+    if sel["ask"] == "no_offered":
+        other = "otoño" if term == "primavera" else "primavera"
+        many = len(sel["not_offered"]) > 1
+        listed = " y ".join([", ".join(plan[c]["name"] for c in sel["not_offered"][:-1]), plan[sel["not_offered"][-1]]["name"]]
+                            if many else [plan[sel["not_offered"][0]]["name"]])
+        return (f"{listed} se imparte{'n' if many else ''} en {other}, y te estoy preparando el horario de {term}. "
+                f"¿Quieres el horario de {other} o el de otras asignaturas?")
+    if sel["ask"] == "no_quad":
+        return (f"Con lo que me dices no te quedan asignaturas obligatorias en el cuatrimestre de {term}. "
+                f"¿Qué asignaturas quieres matricular?")
+    if not degree and prefs.get("course"):
+        return "¿Qué grado estudias? Por ahora tengo el plan de estudios y los horarios del GETI."
+    return ("Para proponerte un horario necesito saber qué asignaturas quieres matricular o en qué curso estás"
+            + ("" if degree else " y qué grado estudias") + ". Por ejemplo: «2.º curso del GETI» o «Cálculo II y Física II».")
+
+
 def _schedule(query, indice, diag, today, traza):
-    """Horarios: el modelo extrae las preferencias, el solver prueba todas las combinaciones y una regla
-    del supervisor vuelve a comprobar en la fuente que las propuestas no se solapan."""
-    frs = [f for f in indice.fragments if f.domain == "schedule" and f.is_valid(today)
-           and (not diag["profile"] or not f.profiles or diag["profile"] in f.profiles)]
-    cat = S.catalog(frs)
+    """Horarios. Filtro previo determinista (titulación, cuatrimestre por la fecha y asignaturas por lo aprobado o el
+    curso), el modelo solo extrae los datos de la consulta, el solver prueba todas las combinaciones y una regla del
+    supervisor vuelve a comprobar en la fuente que las propuestas no se solapan."""
+    valid = [f for f in indice.fragments if f.is_valid(today)
+             and (not diag["profile"] or not f.profiles or diag["profile"] in f.profiles)]
+    plan = S.study_plan(valid)
+    if not plan:
+        return _escalate(query, diag, [], ["no hay un plan de estudios vigente en el corpus"]), []
+    prefs = timed(traza, "drafting", A.schedule_params, query, plan)
+    degrees = {f.meta.get("degree", "").upper() for f in valid if f.meta.get("kind") == "plan_estudios"}
+    degree = (prefs.get("degree") or "").upper()
+    if not degree and (prefs["subjects"] or prefs["passed"]):
+        degree = next(iter(degrees))          # las asignaturas nombradas son de este plan de estudios
+    term = prefs.get("term") or S.next_term(today)
+    traza["schedule"] = {"params": prefs, "degree": degree or None, "term": term}
+    if degree and degree not in degrees:
+        return _escalate(query, diag, [], [f"no hay horarios de {degree} en el corpus"]), []
+    def timetable(t):
+        return S.catalog([f for f in valid if f.meta.get("kind") == "horario" and f.meta.get("term") == t
+                          and f.meta.get("degree", "").upper() == (degree or next(iter(degrees)))])
+    cat, switched = timetable(term), None
+    if prefs["subjects"] and not prefs.get("term") and not any(c in cat for c in prefs["subjects"]):
+        other = "otoño" if term == "primavera" else "primavera"
+        if all(c in timetable(other) for c in prefs["subjects"]):   # solo existen en el otro cuatrimestre: no hay duda
+            switched, term, cat = term, other, timetable(other)
+            traza["schedule"]["term"] = term
     if not cat:
-        return _escalate(query, diag, [], ["no hay horarios vigentes en el corpus"]), []
-    credit_rule = None   # herramienta de créditos: el mínimo sale de la normativa (otra fuente, otra cita)
-    for f, _ in timed(traza, "retrieval", indice.search, "créditos mínimos matricular cuatrimestre", today,
-                      domain="enrollment", profile=diag["profile"], k=3):
-        m = A.re.search(r"mínimo de (\d+) créditos", f.text)
-        if m:
-            credit_rule = (int(m.group(1)), f)
-            break
-    prefs = timed(traza, "drafting", A.schedule_params, query, cat)
-    res = S.solve(cat, prefs["subjects"], prefs)
+        return _escalate(query, diag, [], [f"no hay horarios vigentes del cuatrimestre de {term}"]), []
+    sel = S.choose(plan, cat, term, prefs) if degree else {"ask": "subjects"}
+    traza["schedule"]["selection"] = {k: sel.get(k) for k in ("subjects", "quad", "assumed", "not_offered", "ask")}
+    if sel["ask"]:
+        traza["supervisor"] = {"decision": "clarify", "reasons": []}
+        return {"action": "clarify", "question": _clarify_schedule(sel, plan, prefs, degree, term)}, []
+
+    res = S.solve(cat, sel["subjects"], prefs)
     ok = all(S.verify(cat, o) for o in res["options"])
-    traza["schedule"] = {"params": prefs, "checked": res["checked"], "valid": res["valid"], "verified": ok}
+    traza["schedule"].update(checked=res["checked"], valid=res["valid"], verified=ok)
     traza["supervisor"] = {"decision": "answer" if ok and res["options"] else "escalate",
                            "reasons": [] if ok else ["la propuesta no coincide con la fuente"]}
-    fragments = [(cat[c]["fragment"], 1.0) for c in prefs["subjects"]]
-    n_of = {c: n for n, c in enumerate(prefs["subjects"], 1)}
-    warnings = ["Es una propuesta: la plaza en cada grupo depende de la matrícula y la asigna la universidad."]
-    minimum = None
-    if credit_rule:
-        fragments.append((credit_rule[1], 1.0))
-        minimum = (credit_rule[0], len(fragments))
-    if traza["supervisor"]["decision"] == "escalate":
+    fragments = [(cat[c]["fragment"], 1.0) for c in sel["subjects"]]
+    n_of = {c: n for n, c in enumerate(sel["subjects"], 1)}
+    if traza["supervisor"]["decision"] == "escalate" or not res["options"]:
         return _escalate(query, diag, fragments, traza["supervisor"]["reasons"] or ["no hay ninguna combinación sin solapes"]), fragments
-    cites = "".join(f"[{n_of[c]}]" for c in prefs["subjects"])
+    # Fuentes de las reglas: el plan de estudios (si se ha deducido el cuatrimestre) y la normativa de matrícula.
+    n_plan = n_norm = max_credits = None
+    if sel["quad"]:
+        quad_fr = next(f for f in valid if f.meta.get("kind") == "plan_estudios" and f.section.startswith(f"Q{sel['quad']}:"))
+        fragments.append((quad_fr, 1.0)); n_plan = len(fragments)
+    norm = next((f for f in valid if "número máximo de créditos" in f.section.lower()), None)
+    m = re.search(rf"{re.escape(degree)}: (\d+) /", norm.text) if norm else None
+    if m:
+        max_credits = int(m.group(1)); fragments.append((norm, 1.0)); n_norm = len(fragments)
+
+    cites = "".join(f"[{n_of[c]}]" for c in sel["subjects"])
+    names = ", ".join(cat[c]["name"] for c in sel["subjects"])
+    text = ""
+    if sel["quad"]:
+        text += (f"Te tocan las obligatorias de Q{sel['quad']} [{n_plan}]: {names}. He supuesto que tienes aprobadas (o estás cursando) las de "
+                 f"los cuatrimestres anteriores; si te queda alguna, dímelo, porque hay que matricularla si se imparte en este "
+                 f"cuatrimestre" + (f" [{n_norm}]" if n_norm else "") + ". ")
     wish = [w for w in (prefs.get("prefer") and "por la " + prefs["prefer"], prefs.get("free_day") and prefs["free_day"] + " libre",
                         prefs.get("avoid_before") and "sin clase antes de las " + prefs["avoid_before"]) if w]
-    text = (f"He comprobado las {res['checked']} combinaciones de grupos de {', '.join(prefs['subjects'])} {cites}: "
-            f"{res['with_clashes']} se solapan y {res['valid']} son posibles. "
-            + (f"Estas son las {len(res['options'])} que mejor cumplen lo que pides ({', '.join(wish)})." if wish
-               else f"Estas son las {len(res['options'])} con menos huecos."))
+    text += (f"He comprobado las {res['checked']} combinaciones de grupos de {', '.join(sel['subjects'])} {cites}: "
+             f"{res['with_clashes']} se solapan y {res['valid']} son posibles. "
+             + (f"Estas son las {len(res['options'])} que mejor cumplen lo que pides ({', '.join(wish)})." if wish
+                else f"Estas son las {len(res['options'])} con menos huecos."))
     best = res["options"][0]["metrics"]
     if wish and (best["off_h"] or best["on_free_day"] or best["early"]):
         text += " Ninguna combinación cumple todo a la vez: la opción 1 es la que menos se aleja."
-    if minimum:
-        n = minimum[1]
-        text += (f" Suman {res['ects']} ECTS, " + ("lo que cumple" if res["ects"] >= minimum[0] else "por debajo de")
-                 + f" el mínimo de {minimum[0]} créditos por cuatrimestre [{n}].")
-        if res["ects"] < minimum[0]:
-            warnings.append(f"La selección suma {res['ects']} ECTS, menos que el mínimo de {minimum[0]}.")
-    output = {"action": "answer", "answer": text, "citations": sorted(set(n_of.values()) | ({minimum[1]} if minimum else set())),
+    warnings = ["Es una propuesta: la plaza en cada grupo depende de la matrícula y la asigna la universidad."]
+    if switched:
+        warnings.append(f"Estas asignaturas se imparten en {term}: te propongo ese horario, aunque el próximo periodo "
+                        f"de matrícula es el de {switched}.")
+    if any("EJEMPLO" in cat[c]["fragment"].source for c in sel["subjects"]):
+        warnings.append("Horario de ejemplo del prototipo: los grupos y las horas no son los oficiales.")
+    if sel["not_offered"]:
+        warnings.append(f"No se imparten en {term}: {', '.join(plan[c]['name'] for c in sel['not_offered'])}.")
+    ects = str(res["ects"]).replace(".", ",")
+    if max_credits:
+        text += (f" Suman {ects} ECTS, " + ("dentro del" if res["ects"] <= max_credits else "por encima del")
+                 + f" máximo de {max_credits} ECTS sin asignaturas repetidas [{n_norm}].")
+        if res["ects"] > max_credits:
+            warnings.append(f"La selección suma {ects} ECTS, más que el máximo de {max_credits} ECTS sin asignaturas repetidas.")
+    output = {"action": "answer", "answer": text,
+              "citations": sorted(set(n_of.values()) | {n for n in (n_plan, n_norm) if n}),
               "next_actions": [f"Opción {i}: {S.describe(o, cat, prefs)}" for i, o in enumerate(res["options"], 1)],
               "warnings": warnings, "schedule": res,
               "sources": [f"[{n}] {f.source} · {f.section} · {f.url} · v{f.version}" for n, (f, _) in enumerate(fragments, 1)]}

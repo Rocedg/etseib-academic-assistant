@@ -22,9 +22,13 @@ class Fragment:
     version: str
     profiles: list[str] = field(default_factory=list)
     parent: str = ""   # sección de origen (fichero#n); igual a id si la sección no se ha partido
+    meta: dict = field(default_factory=dict)   # campos extra de la cabecera (kind, degree, term: plan y horarios)
 
     def is_valid(self, today: date) -> bool:
         return self.valid_from <= today and (self.valid_until is None or today <= self.valid_until)
+
+
+EXTRA_KEYS = ("kind", "degree", "term")   # plan de estudios y horarios: los usa el filtro previo del modo horario
 
 
 def _parse_header(text):
@@ -85,5 +89,6 @@ def load_corpus(folder: Path, chunk_words: int | None = None) -> list[Fragment]:
                     language=metadata.get("language", "es"),
                     valid_from=date.fromisoformat(metadata.get("valid_from", "2000-01-01")),
                     valid_until=date.fromisoformat(metadata["valid_until"]) if metadata.get("valid_until") else None,
-                    version=version, profiles=[p.strip() for p in metadata.get("profiles", "").split(",") if p.strip()]))
+                    version=version, profiles=[p.strip() for p in metadata.get("profiles", "").split(",") if p.strip()],
+                    meta={k: v for k, v in metadata.items() if k in EXTRA_KEYS}))
     return fragments

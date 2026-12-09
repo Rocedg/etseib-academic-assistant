@@ -80,11 +80,7 @@ def _mock(task, user):
         return {"domain": domain, "tipo": category, "language": "es", "profile": None, "missing_data": [],
                 "subqueries": subs if len(subs) > 1 else []}
     if task == "schedule_params":
-        days = ("lunes", "martes", "miércoles", "jueves", "viernes")
-        free = next((d for d in days if re.search(rf"{d} libre|sin clase (?:el )?{d}|no (?:tener|quiero) clase (?:el )?{d}", lowered)), None)
-        early = re.search(r"antes de las (\d{1,2})", lowered)
-        return {"subjects": [], "prefer": "mañana" if "mañana" in lowered else "tarde" if "tarde" in lowered else None,
-                "free_day": free, "avoid_before": f"{int(early.group(1)):02d}:00" if early else None}
+        return {}   # modo de ensayo: los datos los lee schedule_hints sin modelo
     if task == "agent":
         return {"answer": "Según la fuente [1], consulta el procedimiento indicado.", "citations": [1],
                 "next_actions": ["Revisar la fuente [1]"], "warnings": []}

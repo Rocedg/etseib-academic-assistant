@@ -11,7 +11,9 @@ from pathlib import Path
 
 DOMAINS = {"enrollment", "learning_agreement", "schedule", "documental"}
 PROFILES = {"grado", "master", "doctorado", "movilidad_entrante", "movilidad_saliente"}
-KEYS = {"title", "url", "domain", "language", "valid_from", "valid_until", "profiles"}
+KEYS = {"title", "url", "domain", "language", "valid_from", "valid_until", "profiles", "kind", "degree", "term"}
+KINDS = {"plan_estudios", "horario"}   # opcionales: los usa el filtro previo del modo horario
+TERMS = {"otoño", "primavera"}
 RANGE = re.compile(r"(\d{4}-\d{2}-\d{2}) a (\d{4}-\d{2}-\d{2})")
 BAD_DATE = re.compile(r"\b\d{1,2}/\d{1,2}/\d{2,4}\b|\b\d{4}-\d{2}-\d{2}\s*[–—-]\s*\d{4}-\d{2}-\d{2}\b")
 
@@ -44,6 +46,12 @@ def check(f: Path, today: date):
             err.append(f"falta {k}")
     if meta.get("domain") and meta["domain"] not in DOMAINS:
         err.append(f"domain '{meta['domain']}' no es uno de {sorted(DOMAINS)}: nunca se recuperaría")
+    if meta.get("kind") and meta["kind"] not in KINDS:
+        err.append(f"kind '{meta['kind']}' no es uno de {sorted(KINDS)}")
+    if meta.get("kind") and not meta.get("degree"):
+        err.append("un plan de estudios o un horario necesita degree (p. ej. GETI)")
+    if meta.get("kind") == "horario" and meta.get("term") not in TERMS:
+        err.append(f"un horario necesita term: {' o '.join(sorted(TERMS))}")
     if meta.get("language", "es") not in ("es", "ca", "en"):
         warn.append(f"language '{meta.get('language')}' inesperado")
     profs = [p.strip() for p in meta.get("profiles", "").split(",") if p.strip()]

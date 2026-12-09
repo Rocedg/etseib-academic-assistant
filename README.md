@@ -48,7 +48,7 @@ ETSEIB Solve only answers from the official, **current** documents for the stude
 | ✓ | **Verified before it is shown** | A supervisor checks that every claim is backed by the cited sources. If it isn't, the query is escalated instead of answered. |
 | 📅 | **Deadline-aware** | A deterministic tool computes whether each deadline is open, closed or not yet open on the date of the query. Expired documents are never used. |
 | ↗ | **Ticket ready for the SIAE** | When a person must decide, the assistant names the competent office and offers an editable ticket draft. **It never sends anything itself.** |
-| ▦ | **Schedule builder** | "Mornings only, Fridays off": the model reads the preferences and a solver checks every group combination for clashes. |
+| ▦ | **Schedule builder** | "I've just passed all of Q3, I need 6 subjects, mornings only": the code works out the next quadrimester from the study plan, picks the timetables for the coming term and checks every group combination for clashes and the credit limit. It asks only for what it can't deduce. |
 | ⚡ | **Query memory** | A question already answered and approved is served again in under a second. It is invalidated as soon as a source changes. |
 | 👤 | **Profile only when it matters** | Bachelor's, master's or mobility. Account data is used only with the student's consent; otherwise the profile is asked only when it changes the answer. |
 | 🔒 | **100 % local** | The language model runs on the university's own machine (Ollama). No question leaves it and no academic record is accessed. |
@@ -59,7 +59,7 @@ ETSEIB Solve only answers from the official, **current** documents for the stude
 </p>
 <p align="center">
   <img src="docs/img/ui-ticket.png" width="45%" alt="Escalation with an editable ticket draft">
-  <img src="docs/img/ui-schedule.png" width="45%" alt="Schedule proposal without clashes">
+  <img src="docs/img/ui-schedule.png" width="45%" alt="Schedule proposal without clashes, deduced from the study plan">
 </p>
 <p align="center"><sub>Verified answer with its source · phone · escalation with ticket draft · schedule builder (rehearsal mode).
 The <b>Technical view</b> switch shows stages, timings, simulated date and the full trace for demos: <a href="docs/img/ui-technical.png">screenshot</a>.</sub></p>
@@ -142,7 +142,7 @@ flowchart LR
         G[server.py · 127.0.0.1:8080<br/>tokens · queue · web UI · traces]
         P[assistant/ pipeline]
         O[Ollama · 127.0.0.1:11434<br/>qwen3:8b + qwen3-embedding:0.6b]
-        K[(data/corpus<br/>20 official docs)]
+        K[(data/corpus<br/>20 official docs<br/>+ study plan, timetables)]
         TR[(traces · memory<br/>30 days)]
         W -. supervises .-> G
         G --> P --> O
@@ -159,7 +159,8 @@ Any computer with Ollama can be set up as a **standby** in minutes with the same
 ### The corpus
 
 `data/corpus/` holds **20 real ETSEIB/UPC documents** (enrolment, mobility, academic calendars, final projects,
-credit recognition) converted to Markdown with a metadata header. Every `##` section becomes a fragment with a version hash.
+credit recognition) converted to Markdown with a metadata header, plus the **GETI study plan** (real, from the UPC
+website) and the **GETI timetables** for autumn and spring 2026-27. Every `##` section becomes a fragment with a version hash.
 
 ```markdown
 ---
@@ -175,10 +176,42 @@ profiles: grado
 ...
 ```
 
-The schedule builder reads a sample timetable (`schedule_example.md`, fictitious) because loading the real timetables is
-out of scope.
+The timetables are **examples**: groups and hours are fictitious, because loading the official timetables is offered
+as an extension of the project (they are published as images). Replacing them only means rewriting two Markdown files
+in the same format ([docs/setup.md](docs/setup.md#timetables-and-study-plan)).
 Two traps are kept on purpose: last year's procedures calendar (expired) and an incoming-mobility factsheet (wrong profile).
 `python validar_corpus.py data/corpus` checks the format before the server starts.
+
+### Schedule mode
+
+The model only reads the request (subjects named, subjects passed, course, how many, preferences). Everything else is
+deterministic, so the same question always gets the same proposal and every step is cited.
+
+```mermaid
+flowchart TD
+    Q([Schedule request]) --> X["Extract data<br/><i>LLM</i>, validated:<br/>only subjects actually named count"]
+    X --> T["Term = next enrolment period<br/>Sep–Jan → spring · Feb–Aug → autumn"]
+    T --> W{What does the student give?}
+    W -- subjects --> S1[Those subjects<br/>other term if they are only taught there]
+    W -- "subjects passed" --> S2["Next quadrimester after the last one passed<br/><b>assumes earlier ones are passed</b> and says so"]
+    W -- course --> S3[Quadrimester of that course in the term]
+    W -- nothing --> C1([? Ask: subjects or course, and degree])
+    S2 --> N{Wants fewer subjects<br/>than the quadrimester has?}
+    S3 --> N
+    N -- yes --> C2([? Ask which ones])
+    N -- no --> SOL
+    S1 --> SOL[Solver: every group combination<br/>rank by free day, morning/afternoon, gaps]
+    SOL --> V{Supervisor rule:<br/>re-check clashes in the source}
+    V -- ok --> A(["✓ 3 options + credits vs the 36 ECTS limit<br/>cites timetable, study plan, regulations"])
+    V -- fails --> E([↗ Escalate to the SIAE])
+    classDef llm fill:#e0f2f1,stroke:#00897b,color:#004d40;
+    classDef out fill:#0b1f3a,stroke:#0b1f3a,color:#fff;
+    class X llm;
+    class C1,C2,A,E out;
+```
+
+When the student answers a clarification, the web sends the answer together with the original question, so the
+assistant needs no conversation memory.
 
 ## Results
 
@@ -230,7 +263,7 @@ assistant/          the pipeline
   agents.py           diagnosis, coordinator, deadline tool, agent, supervisor, escalation table
   rules.py            deterministic rules (adversarial, personal data, human request, language)
   retrieval.py        hybrid BM25 + embeddings index with validity and profile filters
-  schedule.py         schedule solver
+  schedule.py         study plan, term and subject pre-filter, schedule solver
   memory.py           memory of verified answers
   config.py           E4/E5 settings as switches (ASSISTANT_CONFIG, RULES, RAG_K, ...)
   llm.py              single access layer to the model (Ollama, OpenAI-compatible or mock)

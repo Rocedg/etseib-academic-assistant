@@ -209,24 +209,78 @@ def ticket_text(t: dict) -> str:
     return "\n".join(lines)
 
 
-# ---------- Herramienta de horarios: el modelo interpreta, el código combina ----------
-SCHED_SCHEMA = {"type": "object", "required": ["subjects", "prefer", "free_day", "avoid_before"], "properties": {
+# ---------- Herramienta de horarios: el modelo interpreta, el código decide y combina ----------
+SCHED_SCHEMA = {"type": "object", "required": ["subjects", "passed", "course", "n_subjects", "degree", "term",
+                                               "prefer", "free_day", "avoid_before"], "properties": {
     "subjects": {"type": "array", "items": {"type": "string"}},
+    "passed": {"type": "array", "items": {"type": "string"}},
+    "course": {"type": ["integer", "null"], "minimum": 1, "maximum": 4},
+    "n_subjects": {"type": ["integer", "null"], "minimum": 1, "maximum": 10},
+    "degree": {"type": ["string", "null"]},
+    "term": {"enum": ["otoño", "primavera", None]},
     "prefer": {"enum": ["mañana", "tarde", None]},
     "free_day": {"enum": ["lunes", "martes", "miércoles", "jueves", "viernes", None]},
     "avoid_before": {"type": ["string", "null"], "pattern": "^[0-2][0-9]:[0-5][0-9]$"}}}
 
-SCHED_SYSTEM = """Extrae de la consulta las preferencias de horario del estudiante. No propongas ningún horario.
-Asignaturas disponibles (código: nombre): {catalog}.
-subjects: códigos de las asignaturas que menciona; lista vacía si no menciona ninguna (se usarán todas).
+SCHED_SYSTEM = """Extrae de la consulta los datos para proponer un horario. No propongas ningún horario ni supongas nada.
+Asignaturas del plan de estudios (código: nombre): {catalog}.
+subjects: códigos de las asignaturas que QUIERE matricular y nombra; lista vacía si no nombra ninguna.
+passed: códigos de las asignaturas que dice que YA HA APROBADO; lista vacía si no lo dice.
+course: el curso (1-4) solo si lo dice ("estoy en segundo"); si no, null.
+n_subjects: cuántas asignaturas quiere hacer, solo si lo dice; si no, null.
+degree: la titulación si la nombra (p. ej. "GETI"); si no, null.
+term: "otoño" o "primavera" solo si dice el cuatrimestre (Q1/tardor = otoño, Q2/primavera = primavera); si no, null.
 prefer: "mañana" o "tarde" si lo dice. free_day: el día que quiere libre. avoid_before: "HH:MM" si no quiere clase antes."""
 
+NUMBERS = {"una": 1, "dos": 2, "tres": 3, "cuatro": 4, "cinco": 5, "seis": 6, "siete": 7, "ocho": 8}
+COURSES = {"primero": 1, "primer": 1, "segundo": 2, "tercero": 3, "tercer": 3, "cuarto": 4}
+PASSED = re.compile(r"(?:\baprob\w*|\bsuperad[oa]s?|\bhe superado|\baprova\w*|\bja tinc)"
+                    r"(.*?)(?=\b(?:y |i )?(?:quiero|necesito|tengo que|me falta|propon\w*|haz\w*|vull)\b|[.;?]|$)")
 
-def schedule_params(query: str, cat: dict) -> dict:
-    p = llm_json(SCHED_SYSTEM.format(catalog=", ".join(f"{c}: {v['name']}" for c, v in cat.items())),
-                 f"Consulta: {query}", SCHED_SCHEMA, model=SMALL_MODEL, task="schedule_params")
-    # Validación determinista: lo que el modelo inventa se descarta.
-    p["subjects"] = [c for c in p.get("subjects") or [] if c in cat] or list(cat)
+
+def schedule_hints(query: str, plan: dict) -> dict:
+    """Lo que se puede leer de la consulta sin modelo: asignaturas nombradas (y cuáles dice haber aprobado), curso,
+    número de asignaturas, titulación y cuatrimestre. Es la salida del modo de ensayo y la red de seguridad del modelo."""
+    from . import schedule as S
+    q = S._plain(query)
+    passed_part = " ".join(PASSED.findall(q))
+    passed = S.mentioned(passed_part, plan) if passed_part.strip() else []
+    # «todas las de Q3», «todo segundo curso»: cuatrimestres o cursos enteros aprobados
+    quads = {int(x) for x in re.findall(r"\bq([1-8])\b", passed_part)}
+    for w in re.findall(r"\b(" + "|".join(COURSES) + r")(?: curso)?\b", passed_part):
+        quads |= {2 * COURSES[w] - 1, 2 * COURSES[w]}
+    passed += [c for c, s_ in plan.items() if s_["quad"] in quads and c not in passed]
+    subjects = [c for c in S.mentioned(query, plan) if c not in passed]
+    n = re.search(r"\b(\d{1,2}|" + "|".join(NUMBERS) + r")\s+asignaturas", q)
+    c = re.search(r"\b([1-4])\s*(?:\.?\s*[oº]|\.)?\s*(?:curso|de grado)\b|\b(" + "|".join(COURSES) + r")\s+curso\b|estoy en (" +
+                  "|".join(COURSES) + r")\b", q)
+    course = None
+    if c:
+        course = int(c.group(1)) if c.group(1) else COURSES[c.group(2) or c.group(3)]
+    days = ("lunes", "martes", "miercoles", "jueves", "viernes")
+    free = next((d for d in days if re.search(rf"{d} libre|sin clase (?:el |los )?{d}|no (?:tener|quiero) clase (?:el |los )?{d}", q)), None)
+    early = re.search(r"antes de las (\d{1,2})", q)
+    return {"subjects": subjects, "passed": passed, "course": course,
+            "n_subjects": (int(n.group(1)) if n.group(1).isdigit() else NUMBERS[n.group(1)]) if n else None,
+            "degree": "GETI" if re.search(r"\bgeti\b|tecnologias industriales|tecnologies industrials", q) else None,
+            "term": "otoño" if re.search(r"\bq1\b|otono|tardor", q) else "primavera" if re.search(r"\bq2\b|primavera", q) else None,
+            "prefer": "mañana" if "manana" in q else "tarde" if "tarde" in q else None,
+            "free_day": {"miercoles": "miércoles"}.get(free, free),
+            "avoid_before": f"{int(early.group(1)):02d}:00" if early else None}
+
+
+def schedule_params(query: str, plan: dict) -> dict:
+    hints = schedule_hints(query, plan)
+    p = llm_json(SCHED_SYSTEM.format(catalog=", ".join(f"{c}: {v['name']}" for c, v in plan.items())),
+                 f"Consulta: {query}", SCHED_SCHEMA, model=SMALL_MODEL, task="schedule_params") or {}
+    # Validación determinista: solo cuentan las asignaturas que de verdad se nombran en la consulta.
+    named = set(hints["subjects"]) | set(hints["passed"])
+    for k in ("subjects", "passed"):
+        p[k] = [c for c in p.get(k) or [] if c in named] or hints[k]
+    p["subjects"] = [c for c in p["subjects"] if c not in p["passed"]]
+    for k in ("course", "n_subjects", "degree", "term", "prefer", "free_day", "avoid_before"):
+        if p.get(k) in (None, ""):
+            p[k] = hints[k]
     if p.get("avoid_before") and not re.fullmatch(r"[0-2]\d:[0-5]\d", p["avoid_before"]):
         p["avoid_before"] = None
     return p

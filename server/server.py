@@ -232,7 +232,7 @@ def worker():
                 j["retrieved"] = trace["retrieved_view"]
             j.update(status="done", result=trace["output"], latency_s=trace["latency_s"],
                      detail={k: trace.get(k) for k in ("diagnosis", "route", "faq", "supervisor", "memory",
-                                                       "memory_stored", "subqueries", "schedule")})
+                                                       "memory_stored", "subqueries", "schedule", "rules")})
             if trace["output"].get("action") == "escalate":
                 j["ticket_status"] = "offered"
         except Exception as e:  # returned to the client; the stack trace stays in the console

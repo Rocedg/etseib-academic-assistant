@@ -152,6 +152,9 @@ table.horario td:first-child{width:8%;color:var(--muted)}
 /* ticket */
 .ticket{margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--bg)}
 .ticket textarea{width:100%;min-height:180px;resize:vertical;font:13px/1.5 var(--mono);padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+input.aclaracion{flex:1;min-width:200px;font:inherit;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.leyenda{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--muted);margin-top:6px}
+.leyenda i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .error{background:var(--bad-soft);color:var(--bad);border-radius:10px;padding:10px 12px}
 footer{max-width:1180px;margin:0 auto;padding:0 24px 28px;color:var(--muted);font-size:12.5px;text-align:center}
 /* diálogos */
@@ -272,7 +275,7 @@ const STAGES = [["memory","Memoria","Memoria","¿ya se respondió una pregunta e
                 ["drafting","Redacción","Redacta y cita","el agente responde citando [n]"],
                 ["verification","Verificación","Supervisor","el supervisor comprueba el respaldo"]];
 const EXAMPLES = ["¿Hasta cuándo puedo darme de baja de una asignatura del Q1?", "¿Hasta cuándo puedo modificar la matrícula?",
-                  "Propónme un horario por la mañana y con el viernes libre",
+                  "Tengo que hacer 6 asignaturas y acabo de aprobar todas las de Q3 del GETI. Propónme un horario por la mañana",
                   "¿Hasta cuándo puedo anular la matrícula? ¿Y cuántos créditos mínimos tengo que matricular?",
                   "¿Quién firma el Learning Agreement?", "Quiero hablar con una persona de secretaría"];
 const STATUS_ES = {queued: "en cola", running: "procesando en el servidor", done: "latencia total", error: "error"};
@@ -484,6 +487,9 @@ function drawResult(j) {
     h += `<span class="badge b-info">${r.action === "block" ? "No puedo hacerlo" : "Fuera de ámbito"}</span><div class="respuesta">${esc(r.message)}</div>`;
   } else if (r.action === "clarify") {
     h += `<span class="badge b-info">? Necesito un dato más</span><div class="respuesta">${esc(r.question)}</div>`;
+    // the pipeline keeps no context between questions: the reply is sent together with the original question
+    h += `<div class="fila"><input id="aclaracion" class="aclaracion" placeholder="Tu respuesta…" autocomplete="off">` +
+         `<button class="primary" id="enviarAclaracion">Responder</button></div>`;
   } else if (r.action === "escalate") {
     h += `<span class="badge b-bad">↗ Necesita una persona</span><div class="respuesta">Esta consulta la tiene que resolver <b>${esc(r.recommended_unit)}</b>.</div>`;
     h += `<div class="kv" style="margin-top:8px">${(r.reasons || []).map(m => `<span>motivo: <b>${esc(m)}</b></span>`).join("")}</div>`;
@@ -536,6 +542,12 @@ function drawResult(j) {
     try { await navigator.clipboard.writeText($("txtTicket").value); $("copiarTicket").textContent = "Copiado"; }
     catch (e) { $("txtTicket").select(); }
   };
+  if ($("enviarAclaracion")) {
+    const reply = () => { const v = $("aclaracion").value.trim(); if (!v) return $("aclaracion").focus();
+      const q = `${j.query} (${v})`; $("consulta").value = q; send(q, j.profile, j.today, false); };
+    $("enviarAclaracion").onclick = reply;
+    $("aclaracion").addEventListener("keydown", e => { if (e.key === "Enter") reply(); });
+  }
   if ($("sinMemoria")) $("sinMemoria").onclick = () => send(j.query, j.profile, j.today, true);
   $("resultado").querySelectorAll("[data-perfil]").forEach(b => b.onclick = async () => {
     if (b.dataset.perfil === "__cuenta") { await setConsent(true); return send(j.query, account.profile, j.today, false); }
@@ -588,7 +600,7 @@ async function follow(id) {
 
 // ---- propuestas de horario: una cuadrícula semanal por opción ----
 const DAYS_ES = ["lunes", "martes", "miércoles", "jueves", "viernes"];
-const COLORS = ["#dbe8fb", "#e2f6f1", "#fdf0d5", "#efe7fb", "#fde4e4", "#e0f3f5"];
+const COLORS = ["#dbe8fb", "#e2f6f1", "#fdf0d5", "#efe7fb", "#fde4e4", "#e0f3f5", "#f3ecd9", "#e6eef3"];
 function scheduleHtml(sch, labels) {
   const codes = [...new Set(sch.options.flatMap(o => o.sessions.map(x => x.subject)))];
   const color = c => COLORS[codes.indexOf(c) % COLORS.length];
@@ -603,7 +615,7 @@ function scheduleHtml(sch, labels) {
     }
     return `<h3 class="sub">${esc((labels[i] || "").replace(/^(Opción \d+):/, "$1 ·"))}</h3>` +
       `<div class="horario-wrap"><table class="horario"><tr><th></th>${DAYS_ES.map(d => `<th>${d}</th>`).join("")}</tr>${rows}</table></div>`;
-  }).join("");
+  }).join("") + (sch.names ? `<div class="leyenda">${codes.map(c => `<span><i style="background:${color(c)}"></i><b>${esc(c)}</b> ${esc(sch.names[c] || "")}</span>`).join("")}</div>` : "");
 }
 
 const alertBox = msg => $("resultado").insertAdjacentHTML("afterbegin", `<div class="card"><div class="error">${esc(msg)}</div></div>`);

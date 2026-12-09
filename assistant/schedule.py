@@ -1,14 +1,23 @@
-"""Herramienta de horarios: el modelo solo interpreta la petición; las combinaciones las calcula este código.
+"""Herramienta de horarios: el modelo solo interpreta la petición; todo lo demás lo decide este código.
 
-El horario sale del corpus (data/corpus/schedule_example.md), así que es una fuente más: tiene vigencia y versión,
-se puede abrir desde la interfaz y, si cambia, la memoria de consultas deja de servir respuestas antiguas.
-Con 5 asignaturas y 3 grupos hay 3^5 = 243 combinaciones: se comprueban todas en milisegundos, sin heurísticas.
+Dos tipos de documento del corpus, marcados en la cabecera (kind):
+- plan_estudios: las asignaturas obligatorias de cada cuatrimestre (Q1-Q8) de una titulación (degree);
+- horario: los grupos y horas de cada asignatura en un cuatrimestre (term: otoño o primavera).
+Son fuentes como las demás: tienen vigencia y versión, se abren desde la interfaz y, si cambian, la memoria de
+consultas deja de servir respuestas antiguas.
+
+Filtro previo determinista: antes de combinar, el código elige la titulación, el cuatrimestre (por la fecha) y las
+asignaturas (las que nombra el estudiante, o las del siguiente cuatrimestre según lo que ha aprobado o el curso que
+dice). Con 6 asignaturas y 3 grupos hay 3^6 = 729 combinaciones: se comprueban todas en milisegundos.
 """
 import itertools
 import re
 
 DAYS = ["lunes", "martes", "miércoles", "jueves", "viernes"]
-SUBJECT = re.compile(r"^(?P<name>.+?) \((?P<code>[A-Z0-9]+), (?P<ects>\d+) ECTS\)$")
+SUBJECT = re.compile(r"^(?P<name>.+?) \((?P<code>[A-Z0-9]+), (?P<ects>\d+(?:[.,]\d+)?) ECTS\)")
+PLAN_QUAD = re.compile(r"^Q(?P<q>\d)\b")
+PLAN_LINE = re.compile(r"^- (?P<name>.+?) \((?P<code>[A-Z0-9]+), (?P<ects>\d+(?:[.,]\d+)?) ECTS\)(?: \[(?P<ca>[^\]]+)\])?")
+TERM_QUADS = {"otoño": (1, 3, 5, 7), "primavera": (2, 4, 6, 8)}
 GROUP = re.compile(r"^- Grupo (?P<g>\w+): (?P<sessions>.+)$")
 SESSION = re.compile(r"(lunes|martes|miércoles|jueves|viernes) (\d{2}):(\d{2})-(\d{2}):(\d{2})")
 
@@ -29,7 +38,92 @@ def catalog(fragments) -> dict:
             if g:
                 groups[g["g"]] = [(DAYS.index(d), _minutes(h1, m1), _minutes(h2, m2))
                                   for d, h1, m1, h2, m2 in SESSION.findall(g["sessions"])]
-        out[m["code"]] = {"name": m["name"], "ects": int(m["ects"]), "fragment": f, "groups": groups}
+        out[m["code"]] = {"name": m["name"], "ects": _num(m["ects"]), "fragment": f, "groups": groups}
+    return out
+
+
+def _num(x: str) -> float:
+    v = float(x.replace(",", "."))
+    return int(v) if v.is_integer() else v
+
+
+def study_plan(fragments) -> dict:
+    """{code: {name, ects, quad, fragment}} from the plan_estudios fragments (one section per quadrimester)."""
+    out = {}
+    for f in fragments:
+        q = PLAN_QUAD.match(f.section)
+        if f.meta.get("kind") != "plan_estudios" or not q:
+            continue
+        for line in f.text.splitlines():
+            m = PLAN_LINE.match(line.strip())
+            if m:
+                out[m["code"]] = {"name": m["name"], "ects": _num(m["ects"]), "quad": int(q["q"]), "fragment": f,
+                                  "aliases": [m["ca"]] if m["ca"] else []}
+    return out
+
+
+def next_term(today) -> str:
+    """Cuatrimestre del próximo periodo de matrícula: de septiembre a enero se matricula la primavera."""
+    return "primavera" if today.month >= 9 or today.month == 1 else "otoño"
+
+
+def _plain(t: str) -> str:
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFD", t.lower()) if unicodedata.category(c) != "Mn")
+
+
+def mentioned(text: str, plan: dict) -> list[str]:
+    """Asignaturas del plan nombradas en un texto (sin tildes; nombre castellano, catalán o abreviatura).
+    Los nombres largos van primero y se tachan al encontrarlos: «Mecánica de Fluidos» no cuenta también como «Mecánica»."""
+    t, found = " " + _plain(text) + " ", []
+    names = sorted(((_plain(n), c) for c, s in plan.items() for n in [s["name"]] + s.get("aliases", [])), key=lambda x: -len(x[0]))
+    for n, code in names:
+        m = re.search(rf"(?<!\w){re.escape(n)}(?!\w)", t)
+        if m:
+            t = t[:m.start()] + " " + t[m.end():]
+            if code not in found:
+                found.append(code)
+    for code in plan:
+        if code not in found and re.search(rf"\b{code}\b", text):
+            found.append(code)
+    return found
+
+
+def choose(plan: dict, offered: dict, term: str, prefs: dict) -> dict:
+    """Filtro previo: qué asignaturas combinar. Devuelve subjects, quad, assumed (cuatrimestre hasta el que se supone
+    todo aprobado), not_offered (nombradas pero sin horario en este cuatrimestre) y ask (qué preguntar si falta)."""
+    quads = [q for q in TERM_QUADS[term] if any(s["quad"] == q for s in plan.values())]
+    explicit = [c for c in prefs.get("subjects") or [] if c in plan]
+    passed = [c for c in prefs.get("passed") or [] if c in plan]
+    out = {"subjects": [], "quad": None, "assumed": None, "not_offered": [], "ask": None}
+    if explicit:
+        out["subjects"] = [c for c in explicit if c in offered]
+        out["not_offered"] = [c for c in explicit if c not in offered]
+        if not out["subjects"]:
+            out["ask"] = "no_offered"
+        return out
+    if passed:
+        last = max(plan[c]["quad"] for c in passed)
+        later = [q for q in quads if q > last]
+        out["quad"] = later[0] if later else None
+        out["assumed"] = last
+    elif prefs.get("course"):
+        c = int(prefs["course"])
+        out["quad"] = 2 * c - (1 if term == "otoño" else 0)
+        out["assumed"] = out["quad"] - 1 if out["quad"] > 1 else None
+    else:
+        out["ask"] = "subjects"
+        return out
+    if out["quad"] is None or out["quad"] not in quads:
+        out["ask"] = "no_quad"
+        return out
+    cand = [c for c, s in plan.items() if s["quad"] == out["quad"] and c not in passed and c in offered]
+    n = prefs.get("n_subjects")
+    if n and n < len(cand):
+        out["ask"] = "which"
+        out["candidates"] = cand
+        return out
+    out["subjects"] = cand
     return out
 
 
@@ -66,7 +160,7 @@ def solve(cat: dict, codes: list[str], prefs: dict, k: int = 3) -> dict:
                        dict(zip(codes, choice)), sessions, m))
     combos.sort(key=lambda x: x[0])
     return {"checked": total, "with_clashes": clashes, "valid": len(combos),
-            "ects": sum(cat[c]["ects"] for c in codes),
+            "ects": _num(str(sum(cat[c]["ects"] for c in codes))), "names": {c: cat[c]["name"] for c in codes},
             "options": [{"groups": g, "metrics": m,
                          "sessions": [{"day": DAYS[d], "start": f"{s // 60:02d}:{s % 60:02d}",
                                        "end": f"{e // 60:02d}:{e % 60:02d}", "subject": c, "group": g[c]}
