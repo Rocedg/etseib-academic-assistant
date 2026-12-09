@@ -278,6 +278,70 @@ dialog input[type=password]{width:100%;margin:10px 0}
 #toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%) translateY(20px);opacity:0;pointer-events:none;background:#2b2f36;color:#fff;padding:10px 18px;border-radius:14px;font-size:14px;box-shadow:var(--shadow-lg);transition:.25s;z-index:50;max-width:90%}
 #toast.ver{opacity:1;transform:translateX(-50%)}
 #toast.mal{background:var(--bad);color:#fff}
+
+/* ===== pulido: carga, respuesta y nubes ===== */
+.turno.sel .globo{box-shadow:none}
+.bot{gap:18px}
+.avatar{width:36px;height:36px;border-radius:12px;font-size:16px;box-shadow:0 6px 18px rgba(74,156,255,.28)}
+/* carga */
+.cargando{position:relative;border-radius:24px;padding:20px 22px;background:linear-gradient(var(--panel),var(--panel)) padding-box,
+  linear-gradient(120deg,#4a9cff,#2ec4a6,#9b7bff,#4a9cff) border-box;border:1.5px solid transparent;background-size:100% 100%,300% 300%;
+  animation:borde 4s linear infinite;box-shadow:0 18px 50px rgba(40,90,200,.18)}
+@keyframes borde{to{background-position:0 0,300% 0}}
+.cg-top{display:flex;align-items:center;gap:16px}
+.orbe{width:46px;height:46px;border-radius:50%;flex:none;position:relative;background:conic-gradient(from 0deg,#4a9cff,#2ec4a6,#9b7bff,#4a9cff);animation:gira 2.2s linear infinite;filter:blur(.2px)}
+.orbe::after{content:"";position:absolute;inset:5px;border-radius:50%;background:var(--panel)}
+.orbe::before{content:"S";position:absolute;inset:0;display:grid;place-items:center;z-index:1;font-weight:800;font-size:17px;color:var(--ink);animation:gira 2.2s linear infinite reverse}
+.cg-txt{flex:1;min-width:0}
+.cg-txt .brillo{font-size:20px;font-weight:500;letter-spacing:-.01em}
+.cg-sub{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted);margin-top:2px}
+.cg-sub .t{font-variant-numeric:tabular-nums}
+.cg-cancel{margin-left:auto;border-radius:99px;font-size:13px;padding:6px 14px;background:transparent}
+.etapas-v{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:8px;margin-top:18px}
+.ev{display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;font-size:12.5px;color:var(--muted);position:relative}
+.ev .bola{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:17px;background:var(--chip);border:2px solid var(--line);transition:.3s;z-index:1}
+.ev.hecho{color:var(--ink)} .ev.hecho .bola{background:var(--ok-soft);border-color:var(--mint)}
+.ev.activo{color:var(--ink);font-weight:600} .ev.activo .bola{border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 18%,transparent);animation:late 1.2s ease-in-out infinite}
+@keyframes late{50%{box-shadow:0 0 0 11px color-mix(in srgb,var(--accent) 6%,transparent)}}
+.ev:not(:last-child)::after{content:"";position:absolute;top:19px;left:calc(50% + 22px);right:calc(-50% + 22px);height:2px;background:var(--line);border-radius:2px}
+.ev.hecho:not(:last-child)::after{background:var(--mint)}
+.progreso{height:4px;border-radius:4px;background:var(--chip);margin-top:16px;overflow:hidden}
+.progreso i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#4a9cff,#2ec4a6,#9b7bff);transition:width .6s ease}
+/* respuesta */
+.cab-resp{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:5px 0 8px}
+.cab-resp b{font-size:15px;font-weight:600}
+.respuesta{font-size:16.5px;line-height:1.8}
+.fecha{background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok);font-weight:600;padding:1px 8px;border-radius:7px;font-size:.95em}
+.fecha .ic-f{font-size:.8em;opacity:.8}
+.fecha.pasada{background:var(--past-soft);color:var(--past);text-decoration:line-through;text-decoration-thickness:1px}
+h3.sub{display:flex;align-items:center;gap:8px;font-size:15px;margin:20px 0 8px}
+.pasos-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;counter-reset:p}
+.pasos-lista li{display:flex;gap:12px;align-items:flex-start;padding:10px 14px;border-radius:16px;background:var(--chip);counter-increment:p}
+.pasos-lista li::before{content:counter(p);flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12.5px;font-weight:700;background:var(--accent-soft);color:var(--accent);margin-top:1px}
+.aviso{display:flex;gap:10px;align-items:flex-start;border-radius:16px;padding:11px 16px;border:1px solid color-mix(in srgb,var(--warn) 28%,transparent)}
+.fuentes-tit{font-size:13px;color:var(--muted);margin:20px 0 8px;font-weight:500}
+.fuentes{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;margin-top:0}
+.fuente-chip{display:flex;gap:12px;align-items:center;padding:11px 14px;border-radius:16px;background:var(--chip);border:1px solid transparent;width:100%}
+.fuente-chip:hover{border-color:var(--accent);transform:translateY(-1px)}
+.fuente-chip .doc{width:34px;height:34px;border-radius:10px;flex:none;display:grid;place-items:center;font-size:16px;background:var(--accent-soft);position:relative}
+.fuente-chip .doc .n{position:absolute;right:-5px;top:-5px;font-size:10px;background:var(--accent);color:var(--panel);border-radius:99px;padding:0 5px;font-family:inherit}
+.fuente-chip .tx{max-width:none;flex:1;min-width:0;font-weight:600;font-size:13px}
+.acciones{margin-top:14px;gap:4px}
+.acciones button{width:34px;height:34px;padding:0;display:grid;place-items:center;border-radius:50%;font-size:15px}
+.acciones button.ancho{width:auto;padding:0 12px;border-radius:99px;font-size:13px}
+/* nubes de preguntas frecuentes */
+.nubes{position:absolute;inset:0;pointer-events:none;z-index:1;overflow:hidden}
+.chat-col:not(.vacia) .nubes{display:none}
+.nube{position:absolute;pointer-events:auto;transform:translateX(-50%);max-width:230px;text-align:left;font-size:13.5px;line-height:1.35;padding:10px 16px;border-radius:22px 22px 22px 6px;
+  background:color-mix(in srgb,var(--panel) 72%,transparent);border:1px solid color-mix(in srgb,var(--accent) 18%,var(--line));color:var(--ink);
+  backdrop-filter:blur(8px);box-shadow:0 10px 30px rgba(20,40,110,.18);opacity:0;animation:aparece .8s ease-out forwards,flota var(--d,7s) ease-in-out infinite;animation-delay:var(--a,0s),var(--a,0s)}
+.nube:nth-child(even){border-radius:22px 22px 6px 22px}
+.nube:hover{border-color:var(--accent);background:var(--accent-soft);transform:translateX(-50%) scale(1.05);animation-play-state:paused;opacity:1}
+.nube .em{margin-right:6px}
+@keyframes aparece{to{opacity:.92}}
+@keyframes flota{0%,100%{translate:0 0}25%{translate:6px -10px}50%{translate:-4px -18px}75%{translate:-8px -6px}}
+@media (max-width:1150px){.nube{display:none}}
+.chat-col.vacia .inicio,.chat-col.vacia .composer,.chat-col.vacia #sugerencias{position:relative;z-index:2}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -320,6 +384,7 @@ dialog input[type=password]{width:100%;margin:10px 0}
     <div class="pie">ETSEIB Solve es una IA y puede equivocarse: comprueba cada dato en su fuente oficial. Las decisiones sobre tu caso las toma la universidad.</div>
   </div>
   <div id="sugerencias"></div>
+  <div class="nubes" id="nubes"></div>
 </section>
 
 <aside class="tecnico" aria-label="Vista técnica">
@@ -404,6 +469,13 @@ const SUGGESTIONS = [["📅", "Plazos", "¿Cuándo es la matrícula del Q2 en el
                      ["🗓️", "Hazme un horario", "Hazme un horario: estoy en segundo curso del GETI y quiero el viernes libre."],
                      ["✈️", "Movilidad", "¿Quién firma el Learning Agreement?"],
                      ["📚", "Normativa", "¿Cuántos créditos puedo matricular como máximo en el GETI?"]];
+const FAQ_CLOUDS = [["📅", "¿Hasta cuándo puedo darme de baja de una asignatura del Q1?", 14, 14],
+  ["✈️", "¿Quién firma el Learning Agreement?", 33, 7], ["📚", "¿Cuántos créditos puedo matricular como máximo en el GETI?", 66, 7],
+  ["🔁", "¿Todavía puedo hacer variaciones de matrícula?", 86, 16], ["🎓", "¿Cuándo empiezan las clases del cuatrimestre de primavera?", 11, 45],
+  ["🛡️", "¿Cuánto cuesta el seguro obligatorio de movilidad si me voy a Estados Unidos?", 89, 45],
+  ["🩺", "No pude ir al examen final por una operación. ¿Me cambiarán la fecha?", 13, 75],
+  ["🗓️", "Hazme un horario: estoy en segundo curso del GETI y quiero el viernes libre.", 34, 86],
+  ["📝", "¿Cuándo es la matrícula del TFG?", 66, 87], ["❌", "¿Hasta cuándo puedo anular la matrícula?", 87, 75]];
 const ACTION_ES = {answer: ["respuesta", "est-answer"], clarify: ["aclaración", "est-clarify"],
                    escalate: ["derivada", "est-escalate"], block: ["bloqueada", "est-otro"], out_of_scope: ["fuera de ámbito", "est-otro"]};
 const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
@@ -587,25 +659,33 @@ function richText(t, today) {
   return esc(t)
     .replace(/(\d{4})-(\d{2})-(\d{2})/g, (m, y, mo, d) => {
       const past = m < ref;
-      return `<span class="fecha ${past ? "pasada" : ""}" title="${past ? "ya ha pasado" : "aún no ha llegado"} · ${m}">📅 ${+d} ${MONTHS[+mo - 1] || mo} ${y}</span>`;
+      return `<span class="fecha ${past ? "pasada" : ""}" title="${past ? "ya ha pasado" : "aún no ha llegado"} · ${m}">${+d} ${MONTHS[+mo - 1] || mo} ${y}</span>`;
     })
     .replace(/\[(\d+)\]/g, (_, n) => `<sup class="cita" data-n="${n}">[${n}]</sup>`)
     .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
 }
 const nextSteps = (r, today) => (r.next_actions || []).length ?
-  `<h3 class="sub">Siguientes pasos</h3><ul class="lista">${r.next_actions.map(a => `<li>${richText(a, today)}</li>`).join("")}</ul>` : "";
+  `<h3 class="sub">🧭 Siguientes pasos</h3><ol class="pasos-lista">${r.next_actions.map(a => `<li><span>${richText(a, today)}</span></li>`).join("")}</ol>` : "";
 
 // ---- un turno del chat: tu burbuja + la del asistente ----
 function userBubble(j) {
   const meta = [j.profile && "🎓 " + j.profile, isTech() && j.today && "📅 " + j.today].filter(Boolean).join(" · ");
   return `<div class="yo">${esc(j.query)}${meta ? `<span class="meta">${esc(meta)}</span>` : ""}</div>`;
 }
+const STAGE_ICONS = {memory: "🧠", diagnosis: "🔎", retrieval: "📚", drafting: "✍️", verification: "🛡️"};
 function thinkingHtml(j) {
-  const st = STAGES.find(s => s[0] === j.stage);
+  const st = STAGES.find(s => s[0] === j.stage), dur = stageTimes(j), memoryHit = (j.detail || {}).route === "memory";
   const msg = j.status === "queued" ? `En cola${j.ahead ? ` · ${j.ahead} por delante` : ""}…` : (st ? st[4] : "Pensando…");
-  return `<div class="escribiendo"><span class="brillo">${msg}</span>` +
-    `<span class="t">${j.status === "running" ? sec(j.elapsed_s) : ""}</span></div>${stepsHtml(j, true)}` +
-    `<div class="acciones"><button data-cancelar="1">✕ Cancelar</button></div>`;
+  const steps = STAGES.filter(([id]) => id !== "memory" || memoryHit);
+  const done = steps.filter(([id]) => id in dur && j.stage !== id).length;
+  const pct = j.status === "queued" ? 3 : Math.min(96, Math.round(100 * (done + .5) / steps.length));
+  return `<div class="cargando"><div class="cg-top"><div class="orbe"></div><div class="cg-txt"><div class="brillo">${msg}</div>` +
+    `<div class="cg-sub"><span>ETSEIB Solve está trabajando</span><span class="t">${j.status === "running" ? "· " + sec(j.elapsed_s) : ""}</span></div></div>` +
+    `<button class="cg-cancel" data-cancelar="1">✕ Cancelar</button></div>` +
+    `<div class="etapas-v" style="--n:${steps.length}">` + steps.map(([id, , label, desc]) => {
+      const active = j.stage === id && j.status === "running", ok = id in dur && !active;
+      return `<div class="ev ${active ? "activo" : ok ? "hecho" : ""}" title="${esc(desc)}"><span class="bola">${ok ? "✓" : STAGE_ICONS[id]}</span>${label}</div>`;
+    }).join("") + `</div><div class="progreso"><i style="width:${pct}%"></i></div></div>`;
 }
 function answerBody(j) {
   const r = j.result || {}, d = j.detail || {}, today = j.today;
@@ -621,10 +701,10 @@ function answerBody(j) {
          `<button class="link" data-sinmemoria="1">¿No es lo que buscabas? Pregunta al modelo de nuevo</button></div>`;
   } else if (r.action === "answer") {
     const dec = (d.supervisor || {}).decision, ok = dec === "answer";
-    h += `<span class="etiqueta ${ok ? "e-ok" : "e-warn"}">${ok ? "✓ Verificada con la normativa oficial" : dec === "off" ? "Sin verificar · supervisor desactivado" : "⚠ Respuesta con advertencia"}</span>`;
+    h += `<div class="cab-resp"><b>ETSEIB Solve</b><span class="etiqueta ${ok ? "e-ok" : "e-warn"}">${ok ? "✓ Verificada con la normativa oficial" : dec === "off" ? "Sin verificar · supervisor desactivado" : "⚠ Respuesta con advertencia"}</span></div>`;
     h += `<div class="respuesta">${richText(r.answer, today)}</div>`;
     h += r.schedule ? scheduleHtml(r.schedule, r.next_actions || []) : nextSteps(r, today);
-    (r.warnings || []).forEach(a => h += `<div class="aviso">⚠ ${esc(a)}</div>`);
+    (r.warnings || []).forEach(a => h += `<div class="aviso"><span>⚠️</span><span>${richText(a, today)}</span></div>`);
     if ((r.needs_profile || []).length && !j.profile) {
       h += `<div class="tarjeta"><div class="tt">🎓 Esta respuesta depende de lo que estudias. ¿Me lo dices para afinarla?</div><div class="opciones">` +
         (account ? `<button class="primary" data-perfil="__cuenta">Usar el de mi cuenta</button>` : "") +
@@ -663,15 +743,15 @@ function footerHtml(j) {
   let h = "";
   const shown = rec.filter(f => cited.has(f.n));
   if (shown.length)
-    h += `<div class="fuentes">` + shown.map(f => `<button class="fuente-chip" data-doc="${esc(f.id)}" data-sec="${esc(f.section)}" data-fn="${f.n}" title="Abrir el documento en la sección citada">` +
-      `<span class="n">[${f.n}]</span><span class="tx">📄 ${esc(f.source.split(" (")[0])}<small>${esc(f.section)}</small></span></button>`).join("") + `</div>`;
+    h += `<div class="fuentes-tit">Fuentes oficiales</div><div class="fuentes">` + shown.map(f => `<button class="fuente-chip" data-doc="${esc(f.id)}" data-sec="${esc(f.section)}" data-fn="${f.n}" title="Abrir el documento en la sección citada">` +
+      `<span class="doc">📄<span class="n">${f.n}</span></span><span class="tx">${esc(f.source.split(" (")[0])}<small>${esc(f.section)}</small></span></button>`).join("") + `</div>`;
   const fb = store.get("assistant_fb_" + j.id);
   const text = r.answer || r.explanation || r.question || r.message;
   h += `<div class="acciones">` +
-    (text ? `<button data-copiar="1" title="Copiar la respuesta">⧉ Copiar</button>` : "") +
+    (text ? `<button data-copiar="1" title="Copiar la respuesta">⧉</button>` : "") +
     (j.status === "done" ? `<button data-fb="up" class="${fb === "up" ? "marcado" : ""}" title="Me ha servido">👍</button>` +
       `<button data-fb="down" class="${fb === "down" ? "marcado" : ""}" title="No me ha servido">👎</button>` : "") +
-    `<button class="solo-tec" data-vertec="1" title="Ver etapas, tiempos y fuentes en el panel técnico">🔍 Cómo se ha llegado aquí</button>` +
+    `<button class="solo-tec ancho" data-vertec="1" title="Ver etapas, tiempos y fuentes en el panel técnico">🔍 Cómo se ha llegado aquí</button>` +
     `<span class="lat">${j.status === "done" ? sec(j.latency_s) : ""}</span></div>`;
   return h;
 }
@@ -908,7 +988,8 @@ function drawEmpty() {
   $("hilo").innerHTML = `<div class="inicio"><h2><span class="g">${saludo}</span></h2><h2>¿En qué te ayudo?</h2>` +
     `<p>Matrícula, plazos, horarios, movilidad y normativa de la ETSEIB, siempre con su fuente oficial.</p></div>`;
   $("sugerencias").innerHTML = SUGGESTIONS.map(([ic, t, q]) => `<button class="sugerencia" data-q="${esc(q)}" title="${esc(q)}">${ic} ${t}</button>`).join("");
-  $("sugerencias").querySelectorAll("[data-q]").forEach(b => b.onclick = () => send(b.dataset.q, $("perfil").value, $("hoy").value, false));
+  $("nubes").innerHTML = FAQ_CLOUDS.map(([em, q, x, y], i) => `<button class="nube" data-q="${esc(q)}" style="left:${x}%;top:${y}%;--a:${(.15 * i).toFixed(2)}s;--d:${6 + (i % 4)}s"><span class="em">${em}</span>${esc(q)}</button>`).join("");
+  document.querySelectorAll("#sugerencias [data-q], #nubes [data-q]").forEach(b => b.onclick = () => send(b.dataset.q, $("perfil").value, $("hoy").value, false));
 }
 $("nuevaConv").onclick = () => {
   if (running) return toast("Espera a que termine la consulta en curso");
