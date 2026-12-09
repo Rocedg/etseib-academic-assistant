@@ -284,29 +284,40 @@ dialog input[type=password]{width:100%;margin:10px 0}
 .bot{gap:18px}
 .avatar{width:36px;height:36px;border-radius:12px;font-size:16px;box-shadow:0 6px 18px rgba(74,156,255,.28)}
 /* carga */
-.cargando{position:relative;border-radius:24px;padding:20px 22px;background:linear-gradient(var(--panel),var(--panel)) padding-box,
-  linear-gradient(120deg,#4a9cff,#2ec4a6,#9b7bff,#4a9cff) border-box;border:1.5px solid transparent;background-size:100% 100%,300% 300%;
-  animation:borde 4s linear infinite;box-shadow:0 18px 50px rgba(40,90,200,.18)}
-@keyframes borde{to{background-position:0 0,300% 0}}
-.cg-top{display:flex;align-items:center;gap:16px}
-.orbe{width:46px;height:46px;border-radius:50%;flex:none;position:relative;background:conic-gradient(from 0deg,#4a9cff,#2ec4a6,#9b7bff,#4a9cff);animation:gira 2.2s linear infinite;filter:blur(.2px)}
-.orbe::after{content:"";position:absolute;inset:5px;border-radius:50%;background:var(--panel)}
-.orbe::before{content:"S";position:absolute;inset:0;display:grid;place-items:center;z-index:1;font-weight:800;font-size:17px;color:var(--ink);animation:gira 2.2s linear infinite reverse}
-.cg-txt{flex:1;min-width:0}
-.cg-txt .brillo{font-size:20px;font-weight:500;letter-spacing:-.01em}
-.cg-sub{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted);margin-top:2px}
-.cg-sub .t{font-variant-numeric:tabular-nums}
-.cg-cancel{margin-left:auto;border-radius:99px;font-size:13px;padding:6px 14px;background:transparent}
-.etapas-v{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:8px;margin-top:18px}
-.ev{display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;font-size:12.5px;color:var(--muted);position:relative}
-.ev .bola{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:17px;background:var(--chip);border:2px solid var(--line);transition:.3s;z-index:1}
-.ev.hecho{color:var(--ink)} .ev.hecho .bola{background:var(--ok-soft);border-color:var(--mint)}
-.ev.activo{color:var(--ink);font-weight:600} .ev.activo .bola{border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 18%,transparent);animation:late 1.2s ease-in-out infinite}
-@keyframes late{50%{box-shadow:0 0 0 11px color-mix(in srgb,var(--accent) 6%,transparent)}}
-.ev:not(:last-child)::after{content:"";position:absolute;top:19px;left:calc(50% + 22px);right:calc(-50% + 22px);height:2px;background:var(--line);border-radius:2px}
-.ev.hecho:not(:last-child)::after{background:var(--mint)}
-.progreso{height:4px;border-radius:4px;background:var(--chip);margin-top:16px;overflow:hidden}
-.progreso i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#4a9cff,#2ec4a6,#9b7bff);transition:width .6s ease}
+/* carga: sin recuadro, aurora + esqueleto + píldoras */
+.cargando{position:relative;padding:4px 0 6px;isolation:isolate}
+.aura{position:absolute;inset:-40px -30px -30px -60px;z-index:-1;pointer-events:none;filter:blur(38px);opacity:.55}
+.aura i{position:absolute;border-radius:50%;mix-blend-mode:screen;animation:deriva 9s ease-in-out infinite}
+.aura i:nth-child(1){width:46%;height:70%;left:0;top:5%;background:#3f7dff}
+.aura i:nth-child(2){width:40%;height:65%;left:30%;top:20%;background:#19b394;animation-duration:11s;animation-delay:-3s}
+.aura i:nth-child(3){width:38%;height:60%;left:55%;top:0;background:#8b5cf6;animation-duration:13s;animation-delay:-6s}
+[data-theme="light"] .aura{opacity:.28}
+[data-theme="light"] .aura i{mix-blend-mode:multiply}
+@keyframes deriva{0%,100%{transform:translate(0,0) scale(1)}33%{transform:translate(12%,-10%) scale(1.15)}66%{transform:translate(-10%,8%) scale(.9)}}
+.cg-head{display:flex;align-items:baseline;gap:12px;min-height:34px}
+.cg-msg{font-size:21px;font-weight:500;letter-spacing:-.015em;background:linear-gradient(90deg,var(--muted) 0%,var(--ink) 35%,#8ab4ff 50%,var(--ink) 65%,var(--muted) 100%);background-size:250% 100%;
+  -webkit-background-clip:text;background-clip:text;color:transparent;animation:barrido 2.4s linear infinite;transition:opacity .35s ease,transform .35s ease}
+.cg-msg.sale{opacity:0;transform:translateY(-6px)}
+.cg-time{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.cg-cancel{margin-left:auto;border:none;background:transparent;color:var(--muted);font-size:13px;border-radius:99px;padding:5px 12px;opacity:.7;transition:.2s}
+.cg-cancel:hover{opacity:1;background:var(--hover);color:var(--ink)}
+.esqueleto{display:flex;flex-direction:column;gap:11px;margin:16px 0 18px;max-width:640px}
+.esqueleto i{height:13px;border-radius:99px;background:linear-gradient(90deg,color-mix(in srgb,#4a9cff 22%,transparent),color-mix(in srgb,#9b7bff 38%,transparent),color-mix(in srgb,#2ec4a6 22%,transparent),color-mix(in srgb,#4a9cff 22%,transparent));
+  background-size:300% 100%;animation:ola 2.2s ease-in-out infinite,respira 2.2s ease-in-out infinite}
+.esqueleto i:nth-child(1){width:96%}.esqueleto i:nth-child(2){width:88%;animation-delay:.15s,.15s}.esqueleto i:nth-child(3){width:62%;animation-delay:.3s,.3s}
+@keyframes ola{to{background-position:-300% 0}}
+@keyframes respira{50%{opacity:.55}}
+.pildoras{display:flex;flex-wrap:wrap;gap:8px}
+.pil{display:inline-flex;align-items:center;gap:7px;padding:6px 13px 6px 8px;border-radius:99px;font-size:13px;color:var(--muted);background:color-mix(in srgb,var(--chip) 70%,transparent);
+  transition:background .5s ease,color .5s ease,box-shadow .5s ease,transform .4s cubic-bezier(.2,.9,.3,1.3)}
+.pil .pi{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:11px;background:var(--hover);transition:background .5s ease,transform .5s cubic-bezier(.2,.9,.3,1.4)}
+.pil.activo{color:var(--ink);background:color-mix(in srgb,#4a9cff 16%,var(--chip));box-shadow:0 0 0 1px color-mix(in srgb,#4a9cff 45%,transparent),0 6px 22px rgba(74,156,255,.25);transform:translateY(-1px)}
+.pil.activo .pi{background:conic-gradient(from 0deg,#4a9cff,#2ec4a6,#9b7bff,#4a9cff);animation:gira 1.4s linear infinite;color:transparent}
+.pil.hecho{color:var(--ink)}
+.pil.hecho .pi{background:var(--mint);color:#06281f;font-weight:800;transform:scale(1.05)}
+.bot.pensando .avatar{background:conic-gradient(from var(--ang,0deg),#4a9cff,#2ec4a6,#9b7bff,#4a9cff);animation:girag 3s linear infinite;box-shadow:0 0 24px rgba(74,156,255,.45)}
+@property --ang{syntax:"<angle>";initial-value:0deg;inherits:false}
+@keyframes girag{to{--ang:360deg}}
 /* respuesta */
 .cab-resp{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:5px 0 8px}
 .cab-resp b{font-size:15px;font-weight:600}
@@ -806,19 +817,40 @@ function userBubble(j) {
   return `<div class="yo">${esc(j.query)}${meta ? `<span class="meta">${esc(meta)}</span>` : ""}</div>`;
 }
 const STAGE_ICONS = {memory: "🧠", diagnosis: "🔎", retrieval: "📚", drafting: "✍️", verification: "🛡️"};
-function thinkingHtml(j) {
+function thinkingState(j) {
   const st = STAGES.find(s => s[0] === j.stage), dur = stageTimes(j), memoryHit = (j.detail || {}).route === "memory";
   const msg = j.status === "queued" ? `En cola${j.ahead ? ` · ${j.ahead} por delante` : ""}…` : (st ? t("stages")[STAGES.indexOf(st)] : "…");
-  const steps = STAGES.filter(([id]) => id !== "memory" || memoryHit);
-  const done = steps.filter(([id]) => id in dur && j.stage !== id).length;
-  const pct = j.status === "queued" ? 3 : Math.min(96, Math.round(100 * (done + .5) / steps.length));
-  return `<div class="cargando"><div class="cg-top"><div class="orbe"></div><div class="cg-txt"><div class="brillo">${msg}</div>` +
-    `<div class="cg-sub"><span>${t("trabajando")}</span><span class="t">${j.status === "running" ? "· " + sec(j.elapsed_s) : ""}</span></div></div>` +
+  const steps = STAGES.filter(([id]) => id !== "memory" || memoryHit).map(([id, , label]) => {
+    const active = j.stage === id && j.status === "running";
+    return {id, label, cls: active ? "activo" : (id in dur ? "hecho" : "")};
+  });
+  return {msg, steps, time: j.status === "running" ? sec(j.elapsed_s) : ""};
+}
+function thinkingHtml(j) {
+  const s = thinkingState(j);
+  return `<div class="cargando"><div class="aura"><i></i><i></i><i></i></div>` +
+    `<div class="cg-head"><span class="cg-msg">${esc(s.msg)}</span><span class="cg-time">${s.time}</span>` +
     `<button class="cg-cancel" data-cancelar="1">✕ Cancelar</button></div>` +
-    `<div class="etapas-v" style="--n:${steps.length}">` + steps.map(([id, , label, desc]) => {
-      const active = j.stage === id && j.status === "running", ok = id in dur && !active;
-      return `<div class="ev ${active ? "activo" : ok ? "hecho" : ""}" title="${esc(desc)}"><span class="bola">${ok ? "✓" : STAGE_ICONS[id]}</span>${label}</div>`;
-    }).join("") + `</div><div class="progreso"><i style="width:${pct}%"></i></div></div>`;
+    `<div class="esqueleto"><i></i><i></i><i></i></div><div class="pildoras">` +
+    s.steps.map(x => `<span class="pil ${x.cls}" data-st="${x.id}"><span class="pi">${x.cls === "hecho" ? "✓" : ""}</span>${x.label}</span>`).join("") +
+    `</div></div>`;
+}
+// Actualiza la carga sin redibujarla, para que las animaciones no se reinicien
+function patchThinking(el, j) {
+  const box = el.querySelector(".cargando");
+  if (!box) return false;
+  const s = thinkingState(j), msg = box.querySelector(".cg-msg");
+  if (s.steps.map(x => x.id).join() !== [...box.querySelectorAll(".pil")].map(p => p.dataset.st).join()) return false;
+  if (msg.textContent !== s.msg && !msg.classList.contains("sale")) {
+    msg.classList.add("sale");
+    setTimeout(() => { msg.textContent = thinkingState(JOBS[j.id] || j).msg; msg.classList.remove("sale"); }, 330);
+  }
+  box.querySelector(".cg-time").textContent = s.time;
+  s.steps.forEach(x => {
+    const p = box.querySelector(`.pil[data-st="${x.id}"]`);
+    if (p.className !== "pil " + x.cls) { p.className = "pil " + x.cls; p.querySelector(".pi").textContent = x.cls === "hecho" ? "✓" : ""; }
+  });
+  return true;
 }
 function answerBody(j) {
   const r = j.result || {}, d = j.detail || {}, today = j.today;
@@ -901,6 +933,7 @@ function drawTurn(j) {
   const prev = JOBS[j.id], wasLive = prev && (prev.status === "queued" || prev.status === "running");
   JOBS[j.id] = j;
   const el = turnEl(j.id), live = j.status === "queued" || j.status === "running";
+  if (live && wasLive && patchThinking(el, j)) return;
   el.classList.toggle("sel", isTech() && j.id === selected);
   el.innerHTML = userBubble(j) + `<div class="bot ${live ? "pensando" : ""}"><div class="avatar" aria-hidden="true">S</div><div class="globo">` +
     (live ? thinkingHtml(j) : answerBody(j) + footerHtml(j)) + `</div></div>`;
