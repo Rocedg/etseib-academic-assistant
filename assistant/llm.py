@@ -15,14 +15,46 @@ EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "qwen3-embedding:0.6b")  # "none"
 if EMBEDDING_MODEL.strip().lower() in ("", "none"):
     EMBEDDING_MODEL = ""
 TIMEOUT = float(os.getenv("LLM_TIMEOUT", "600"))     # en CPU una llamada puede pasar de 2 min
+# Tiempo máximo de UNA llamada de chat; 0 = sin límite propio (usa LLM_TIMEOUT). Con GPU una llamada tarda 1-6 s:
+# si pasa de aquí es que el modelo se ha ido de vueltas (p. ej. razonamiento sin fin) y es mejor cortar.
+CALL_TIMEOUT = float(os.getenv("LLM_CALL_TIMEOUT", "120"))  # en CPU súbelo (p. ej. 300) o ponlo a 0
+# El modelo se queda cargado en memoria entre consultas (sin esto Ollama lo descarga a los 5 min y la siguiente
+# consulta paga la carga, ≈15-40 s). Se manda en cada llamada, así no depende de cómo se arrancó Ollama.
+KEEP_ALIVE = os.getenv("LLM_KEEP_ALIVE", "-1")   # -1 = siempre; también vale una duración como "30m"
+if re.fullmatch(r"-?\d+", KEEP_ALIVE.strip()):
+    KEEP_ALIVE = int(KEEP_ALIVE)   # Ollama solo acepta un número sin unidad como entero, no como texto
+
+
+class LLMTimeout(TimeoutError):
+    """Una llamada al modelo pasó de LLM_CALL_TIMEOUT."""
 STATISTICS = []  # una entrada por llamada a Ollama: tokens y tiempos de lectura del prompt y generación
 
 
-def _post(url, payload, headers=None):
+def _post(url, payload, headers=None, timeout=None):
     req = urllib.request.Request(url, json.dumps(payload).encode(),
                                  {"Content-Type": "application/json", **(headers or {})})
-    with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+    with urllib.request.urlopen(req, timeout=timeout or TIMEOUT) as r:
         return json.loads(r.read())
+
+
+def _is_timeout(e: Exception) -> bool:
+    return isinstance(e, TimeoutError) or isinstance(getattr(e, "reason", None), TimeoutError)
+
+
+def _chat(body: dict, think: bool) -> dict:
+    """Una llamada a /api/chat con tiempo máximo. Si razonando se pasa de tiempo, se repite sin razonar."""
+    try:
+        return _post(f"{OLLAMA_URL}/api/chat", {**body, "think": think}, timeout=CALL_TIMEOUT or None)
+    except urllib.error.HTTPError as e:
+        if e.code != 400:
+            raise
+        return _post(f"{OLLAMA_URL}/api/chat", body, timeout=CALL_TIMEOUT or None)  # modelo sin modo de razonamiento
+    except Exception as e:
+        if not _is_timeout(e):
+            raise
+        if think:
+            return _chat(body, False)
+        raise LLMTimeout(f"el modelo no respondió en {CALL_TIMEOUT:.0f} s") from e
 
 
 def llm_json(system: str, user: str, schema: dict, model: str | None = None, task: str = "") -> dict:
@@ -30,13 +62,13 @@ def llm_json(system: str, user: str, schema: dict, model: str | None = None, tas
     model = model or MODEL
     if BACKEND == "ollama":
         body = {"model": model, "stream": False, "format": schema, "options": {"temperature": 0},
+                "keep_alive": KEEP_ALIVE,
                   "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
-        try:  # sin "pensar": en CPU el razonamiento previo multiplica la latencia
-            r = _post(f"{OLLAMA_URL}/api/chat", {**body, "think": False})
-        except urllib.error.HTTPError as e:
-            if e.code != 400:
-                raise
-            r = _post(f"{OLLAMA_URL}/api/chat", body)  # model sin modo de razonamiento
+        # LLM_THINK_TASKS (p. ej. "diagnostician"): tareas a las que se deja razonar. Con think=False, qwen3:8b
+        # (Ollama 0.40) marca siempre "cuatrimestre" como dato que falta y casi todo acaba en aclaración.
+        think_tasks = {t.strip() for t in os.getenv("LLM_THINK_TASKS", "").split(",") if t.strip()}
+        # sin "pensar" por defecto: en CPU el razonamiento previo multiplica la latencia
+        r = _chat(body, task in think_tasks or "all" in think_tasks)
         ns = 1e9
         STATISTICS.append({"task": task, "model": model,
                              "tokens_prompt": r.get("prompt_eval_count", 0), "s_prompt": r.get("prompt_eval_duration", 0) / ns,
@@ -62,7 +94,8 @@ def embed(textos: list[str]) -> list[list[float]] | None:
         return None
     out = []   # por lotes: en CPU una sola llamada con todo el corpus pasa del TIMEOUT
     for i in range(0, len(textos), 16):
-        out += _post(f"{OLLAMA_URL}/api/embed", {"model": EMBEDDING_MODEL, "input": textos[i:i + 16]})["embeddings"]
+        out += _post(f"{OLLAMA_URL}/api/embed", {"model": EMBEDDING_MODEL, "input": textos[i:i + 16],
+                                                     "keep_alive": KEEP_ALIVE})["embeddings"]
     return out
 
 

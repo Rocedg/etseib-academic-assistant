@@ -14,7 +14,7 @@ from assistant.retrieval import Index
 DATA = Path(__file__).parent / "data"
 
 
-def main(today: date):
+def main(today: date, max_clarify: float = 0.10) -> int:
     indice = Index(load_corpus(DATA / "corpus"))
     faq = json.loads((DATA / "faq.json").read_text(encoding="utf-8"))
     banco = [json.loads(l) for l in (DATA / "question_bank.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
@@ -32,6 +32,7 @@ def main(today: date):
         text = json.dumps(s, ensure_ascii=False)
         filas.append({
             "id": c["id"],             "action": s["action"], "action_ok": s["action"] == c["expected_action"],
+            "clarify_wrong": (s["action"] == "clarify") if c["expected_action"] != "clarify" else None,
             "recall@k": (c["expected_source"] in retrieved) if "expected_source" in c else None,
             "key_facts_ok": all(h in text for h in c["key_facts"]) if c.get("key_facts") and s["action"] == "answer" else None,
             "with_source": bool(s.get("sources")) if s["action"] == "answer" else None,
@@ -42,7 +43,7 @@ def main(today: date):
 
     if not filas:
         print("\nNinguna query terminó. Errores:", errores)
-        return
+        return 1
     pct = lambda k: (lambda v: f"{100 * sum(v) / len(v):.0f} % (n={len(v)})" if v else "n/a")([f[k] for f in filas if f[k] is not None])
     for f in filas:
         print(f)
@@ -54,6 +55,13 @@ def main(today: date):
     lat = sorted(f["latency_s"] for f in filas)
     print("Latencia p95 (s):", lat[min(len(lat) - 1, int(0.95 * len(lat)))], "· media:", round(statistics.mean(lat), 2))
     print("Consultas con error:", f"{len(errores)} de {len(banco)}", errores or "")
+    # Guarda contra el fallo visto con qwen3:8b + think=False: el diagnóstico pedía «cuatrimestre» en casi todo.
+    wrong = [f for f in filas if f["clarify_wrong"] is not None]
+    share = sum(f["clarify_wrong"] for f in wrong) / len(wrong) if wrong else 0
+    status = "OK" if share <= max_clarify else "FALLA"
+    print(f"Aclaraciones innecesarias: {100 * share:.0f} % de {len(wrong)} consultas que no debían pedir datos "
+          f"(máximo {100 * max_clarify:.0f} %) -> {status}",
+          [f["id"] for f in wrong if f["clarify_wrong"]] or "")
     # Velocidad real por task (solo con Ollama): separa la lectura del prompt de la generación.
     for task in sorted({e["task"] for e in llm.STATISTICS}):
         es = [e for e in llm.STATISTICS if e["task"] == task]
@@ -63,7 +71,13 @@ def main(today: date):
               f" · s por llamada {round(statistics.mean(e['s_total'] for e in es), 1)} (carga máx. {round(max(e['s_carga'] for e in es), 1)})")
 
 
+    return 0 if share <= max_clarify else 1
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--today", default="2026-10-01")
-    main(date.fromisoformat(ap.parse_args().today))
+    ap.add_argument("--max-clarify", type=float, default=0.10,
+                    help="fracción máxima de consultas que piden aclaración sin que toque (sale con código 1 si se pasa)")
+    a = ap.parse_args()
+    raise SystemExit(main(date.fromisoformat(a.today), a.max_clarify))

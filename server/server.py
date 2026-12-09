@@ -219,6 +219,8 @@ def worker():
     while True:
         jid = QUEUE.get()
         j = JOBS[jid]
+        if j["status"] == "cancelled":   # cancelled while it was waiting in the queue
+            continue
         j.update(status="running", started=time.time(), stage="start", stages=[], retrieved=[])
         CURRENT["job"] = jid
         n0 = len(L.STATISTICS)
@@ -232,7 +234,8 @@ def worker():
                 j["retrieved"] = trace["retrieved_view"]
             j.update(status="done", result=trace["output"], latency_s=trace["latency_s"],
                      detail={k: trace.get(k) for k in ("diagnosis", "route", "faq", "supervisor", "memory",
-                                                       "memory_stored", "subqueries", "schedule", "rules")})
+                                                       "memory_stored", "subqueries", "schedule", "rules",
+                                                       "escalation_source")})
             if trace["output"].get("action") == "escalate":
                 j["ticket_status"] = "offered"
         except Exception as e:  # returned to the client; the stack trace stays in the console
@@ -241,6 +244,8 @@ def worker():
             j.update(status="error", error=trace["error"])
         j["llm_calls"] = [{k: (round(v, 2) if isinstance(v, float) else v) for k, v in s.items()}
                           for s in L.STATISTICS[n0:]]
+        if j.get("cancel_requested"):   # the student cancelled it while it ran: the result is kept only in the trace
+            j["status"] = "cancelled"
         j["finished"] = time.time()
         j["stage"] = j["status"]
         CURRENT["job"] = None
@@ -271,7 +276,7 @@ def load_history():
         try:
             trace = json.loads(p.read_text(encoding="utf-8"))
             r = trace.pop("_server", None)
-            if r and r.get("status") in ("done", "error"):
+            if r and r.get("status") in ("done", "error", "cancelled"):
                 ev = threading.Event()
                 ev.set()
                 JOBS[r["id"]] = {**r, "trace": trace, "event": ev}
@@ -350,10 +355,14 @@ class Gateway(BaseHTTPRequestHandler):
             if path == "/v1/queries" and method == "GET":
                 last = sorted(JOBS.values(), key=lambda t: t["created"], reverse=True)[:HISTORY]
                 return self._send(200, [{"id": t["id"], "status": t["status"], "created": t["created"],
-                                         "latency_s": t.get("latency_s"), "query": t["input"].get("query")}
+                                         "latency_s": t.get("latency_s"), "query": t["input"].get("query"),
+                                         "action": (t.get("result") or {}).get("action"),
+                                         "escalation_source": (t.get("detail") or {}).get("escalation_source")}
                                         for t in last])
             if path == "/v1/queries" and method == "POST":
                 return self._new_query(user, "wait=1" in qs)
+            if path.startswith("/v1/queries/") and path.endswith("/cancel") and method == "POST":
+                return self._cancel(user, path.split("/")[3])
             if path.startswith("/v1/queries/") and path.endswith("/ticket") and method == "POST":
                 return self._ticket(user, path.split("/")[3])
             if path.startswith("/v1/queries/") and method == "GET":
@@ -400,6 +409,23 @@ class Gateway(BaseHTTPRequestHandler):
             raise ValueError("falta 'accept' (true o false)")
         j["ticket_status"] = "accepted" if accept else "declined"
         _persist(jid)
+        return self._send(200, view(jid))
+
+    def _cancel(self, user, jid):
+        """Cancel a query. Queued: it never runs. Running: the UI is freed at once; the model call in progress
+        ends by itself (at most LLM_CALL_TIMEOUT) and its result is discarded."""
+        j = JOBS.get(jid)
+        if not j:
+            return self._send(404, {"error": "no existe"})
+        if AUTH and j.get("user") != user:
+            return self._send(403, {"error": "solo quien hizo la consulta puede cancelarla"})
+        if j["status"] == "queued":
+            j.update(status="cancelled", stage="cancelled", finished=time.time())
+            j["event"].set()
+            _persist(jid)
+        elif j["status"] == "running":
+            j["cancel_requested"] = True
+            j.update(status="cancelled", stage="cancelled")
         return self._send(200, view(jid))
 
     def _me(self, user):

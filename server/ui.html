@@ -65,7 +65,12 @@ h2.tit,aside h2{font-size:12px;letter-spacing:.07em;text-transform:uppercase;col
 #historial{list-style:none;margin:0;padding:0}
 #historial li{padding:8px 10px;border-radius:10px;cursor:pointer;font-size:13.5px;display:flex;gap:8px;justify-content:space-between}
 #historial li:hover,#historial li.sel{background:var(--blue-soft)}
-#historial .t{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+#historial .t{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+#historial .est{font-size:10.5px;font-weight:650;border-radius:99px;padding:0 7px;white-space:nowrap}
+.est-answer{background:#e2f6f1;color:#0f6b55}.est-clarify{background:var(--blue-soft);color:var(--accent)}
+.est-escalate{background:#fde4e4;color:#a12828}.est-otro{background:#eee;color:#555}
+.opciones{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.opciones button.sugerida{border-color:var(--accent);font-weight:650}
 .vacio{color:var(--muted);text-align:center;padding:26px 10px}
 
 /* ---------- pregunta ---------- */
@@ -143,6 +148,7 @@ th{color:var(--muted);font-weight:600}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .kv{display:flex;flex-wrap:wrap;gap:6px}
 .kv span{font-size:12.5px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:2px 8px}
+.kv span.destacado{background:#fdf0d5;border-color:#e9c46a}
 .kv b{font-weight:600}
 /* horario */
 .horario-wrap{overflow-x:auto}
@@ -278,7 +284,18 @@ const EXAMPLES = ["¿Hasta cuándo puedo darme de baja de una asignatura del Q1?
                   "Tengo que hacer 6 asignaturas y acabo de aprobar todas las de Q3 del GETI. Propónme un horario por la mañana",
                   "¿Hasta cuándo puedo anular la matrícula? ¿Y cuántos créditos mínimos tengo que matricular?",
                   "¿Quién firma el Learning Agreement?", "Quiero hablar con una persona de secretaría"];
-const STATUS_ES = {queued: "en cola", running: "procesando en el servidor", done: "latencia total", error: "error"};
+const STATUS_ES = {queued: "en cola", running: "procesando en el servidor", done: "latencia total", error: "error",
+                   cancelled: "cancelada"};
+// how each query ended, for the history list
+const ACTION_ES = {answer: ["respuesta", "est-answer"], clarify: ["aclaración", "est-clarify"],
+                   escalate: ["derivada", "est-escalate"], block: ["bloqueada", "est-otro"], out_of_scope: ["fuera de ámbito", "est-otro"]};
+function outcomeHtml(t) {
+  if (t.status === "cancelled") return `<span class="est est-otro">cancelada</span>`;
+  if (t.status === "error") return `<span class="est est-escalate">error</span>`;
+  const a = ACTION_ES[t.action]; if (!a) return "";
+  const by = t.action === "escalate" && t.escalation_source ? ` (${t.escalation_source})` : "";
+  return `<span class="est ${a[1]}" title="${t.action === "escalate" ? "derivada por " + esc(t.escalation_source || "el supervisor") : ""}">${a[0]}${by}</span>`;
+}
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const sec = x => (x == null ? "–" : x.toFixed(1).replace(".", ",") + " s");
@@ -386,7 +403,7 @@ async function loadHistory() {
     const ul = $("historial");
     if (!h.length) { ul.innerHTML = `<li class="vacio" style="cursor:default">Todavía no hay consultas</li>`; return; }
     ul.innerHTML = h.map(t => `<li data-id="${t.id}" class="${t.id === current ? "sel" : ""}"><span>${esc(t.query)}</span>` +
-      `<span class="t">${t.status === "done" ? sec(t.latency_s) : t.status === "error" ? "error" : "…"}</span></li>`).join("");
+      `<span class="t">${outcomeHtml(t)}<span>${t.status === "done" ? sec(t.latency_s) : ["error", "cancelled"].includes(t.status) ? "" : "…"}</span></span></li>`).join("");
     ul.querySelectorAll("li[data-id]").forEach(li => li.onclick = () => follow(li.dataset.id));
   } catch (e) {}
 }
@@ -439,7 +456,13 @@ function drawProgress(j) {
     $("resultado").innerHTML = questionHtml(j) +
       `<div class="card respuesta-card solo-est"><div class="pensando"><span>${msg}</span>` +
       `<span class="t">${j.status === "running" ? sec(j.elapsed_s) : ""}</span></div>` +
-      `<div style="margin-top:10px">${stepsHtml(j, true)}</div></div>`;
+      `<div style="margin-top:10px">${stepsHtml(j, true)}</div>` +
+      `<div class="fila"><div class="grow"></div><button id="cancelar">Cancelar consulta</button></div></div>`;
+    $("cancelar").onclick = async () => {
+      $("cancelar").disabled = true;
+      try { const c = await api("POST", `/v1/queries/${j.id}/cancel`); clearTimeout(timer); follow(c.id); }
+      catch (e) { alertBox(e.message); }
+    };
   }
 }
 
@@ -464,6 +487,11 @@ function drawResult(j) {
   const cited = new Set(r.citations || []);
   let h = questionHtml(j) + `<div class="card respuesta-card">`;
   if (j.status === "error") { $("resultado").innerHTML = h + `<div class="error">${esc(j.error)}</div></div>`; return; }
+  if (j.status === "cancelled") {
+    $("resultado").innerHTML = h + `<span class="badge b-info">Consulta cancelada</span>` +
+      `<div class="nota">No se ha mostrado ninguna respuesta. Puedes volver a preguntar cuando quieras.</div></div>`;
+    return;
+  }
   if (r.action === "answer" && r.from_memory) {
     const m = r.from_memory;
     h += `<span class="badge b-mem">✓ Respuesta ya verificada · ${esc(m.answered_on)}</span>`;
@@ -487,11 +515,17 @@ function drawResult(j) {
     h += `<span class="badge b-info">${r.action === "block" ? "No puedo hacerlo" : "Fuera de ámbito"}</span><div class="respuesta">${esc(r.message)}</div>`;
   } else if (r.action === "clarify") {
     h += `<span class="badge b-info">? Necesito un dato más</span><div class="respuesta">${esc(r.question)}</div>`;
+    if ((r.options || []).length)
+      h += `<div class="opciones">${r.options.map(o => `<button data-opcion="${esc(o)}" class="${o === r.suggested ? "primary sugerida" : ""}">${esc(o)}</button>`).join("")}</div>` +
+           `<div class="nota">O escríbelo con tus palabras:</div>`;
     // the pipeline keeps no context between questions: the reply is sent together with the original question
     h += `<div class="fila"><input id="aclaracion" class="aclaracion" placeholder="Tu respuesta…" autocomplete="off">` +
          `<button class="primary" id="enviarAclaracion">Responder</button></div>`;
   } else if (r.action === "escalate") {
-    h += `<span class="badge b-bad">↗ Necesita una persona</span><div class="respuesta">Esta consulta la tiene que resolver <b>${esc(r.recommended_unit)}</b>.</div>`;
+    h += `<span class="badge b-bad">↗ Necesita una persona</span>`;
+    if (r.explanation)   // the procedure, from the official sources, before handing it over
+      h += `<h3 class="sub">Qué dice la normativa</h3><div class="respuesta">${withCitations(r.explanation)}</div>` + nextSteps(r);
+    h += `<div class="respuesta">${r.explanation ? "Pero la decisión sobre tu caso" : "Esta consulta"} la tiene que resolver <b>${esc(r.recommended_unit)}</b>.</div>`;
     h += `<div class="kv" style="margin-top:8px">${(r.reasons || []).map(m => `<span>motivo: <b>${esc(m)}</b></span>`).join("")}</div>`;
     if (j.ticket_status === "accepted" && r.ticket_text) {
       h += `<div class="ticket"><h3 class="sub" style="margin-top:0">Borrador del ticket · revísalo antes de enviarlo</h3><textarea id="txtTicket">${esc(r.ticket_text)}</textarea>` +
@@ -521,6 +555,8 @@ function drawResult(j) {
   h += `<div class="card solo-tec"><h2 class="tit">Cómo se ha llegado aquí<span class="tec-tag">vista técnica</span></h2><div class="kv">` +
     [["dominio", "domain"], ["tipo", "tipo"], ["idioma", "language"], ["perfil", "profile"]].map(([es, k]) => `<span>${es}: <b>${esc(dg[k] ?? "–")}</b></span>`).join("") +
     `<span>ruta: <b>${esc(d.route)}</b></span>${d.faq ? `<span>FAQ: <b>${esc(d.faq)}</b></span>` : ""}` +
+    ((dg.missing_data || []).length ? `<span class="destacado">datos que faltan (según el diagnóstico): <b>${esc(dg.missing_data.join(", "))}</b></span>` : "") +
+    (d.escalation_source ? `<span class="destacado">derivación decidida por: <b>${d.escalation_source === "regla" ? "una regla fija (sin modelo)" : "el modelo"}</b></span>` : "") +
     (d.rules || []).map(x => `<span>regla ${esc(x.rule)}: <b>${esc(x.effect)}</b></span>`).join("") +
     deadlines.map(p => `<span>herramienta de plazos: <b>${esc(p)}</b></span>`).join("") +
     (d.subqueries || []).map(q => `<span>subpregunta: <b>${esc(q)}</b></span>`).join("") +
@@ -548,6 +584,9 @@ function drawResult(j) {
     $("enviarAclaracion").onclick = reply;
     $("aclaracion").addEventListener("keydown", e => { if (e.key === "Enter") reply(); });
   }
+  $("resultado").querySelectorAll("[data-opcion]").forEach(b => b.onclick = () => {
+    const q = `${j.query} (${b.dataset.opcion})`; $("consulta").value = q; send(q, j.profile, j.today, false);
+  });
   if ($("sinMemoria")) $("sinMemoria").onclick = () => send(j.query, j.profile, j.today, true);
   $("resultado").querySelectorAll("[data-perfil]").forEach(b => b.onclick = async () => {
     if (b.dataset.perfil === "__cuenta") { await setConsent(true); return send(j.query, account.profile, j.today, false); }

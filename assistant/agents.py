@@ -41,15 +41,18 @@ tipo:
 profile: el perfil declarado si lo hay; si no, solo si la consulta lo dice. No lo deduzcas.
 missing_data: déjalo vacío salvo que, sin ese dato, la pregunta tenga respuestas distintas e incompatibles
 (p. ej. "¿cuándo es la matrícula?" sin decir el cuatrimestre). Nunca pidas el perfil si ya está declarado.
+No pidas el cuatrimestre si la respuesta no depende de él (p. ej. el máximo de créditos) o si se deduce de la
+fecha de hoy (el plazo o el cuatrimestre en curso o el siguiente, p. ej. "¿todavía puedo...?").
 Escribe cada dato que falte como lo entendería un estudiante ("cuatrimestre", "titulación"), nunca con nombres internos.
 domain: enrollment (matrícula, bajas, renuncias, normativa académica), learning_agreement (movilidad, Erasmus),
 schedule (proponer o comparar horarios o grupos), documental (calendario académico, TFG/TFM, evaluación, reconocimientos).
 Si la consulta junta varias preguntas distintas, sepáralas en subqueries (máximo 3); si es una sola, deja la lista vacía."""
 
 
-def diagnose(query: str, profile: str | None) -> dict:
+def diagnose(query: str, profile: str | None, today=None) -> dict:
     system = DIAG_SYSTEM_E5 if C.get("DIAG_PROMPT") == "e5" else DIAG_SYSTEM
-    return llm_json(system, f"Perfil declarado: {profile}\nConsulta: {query}", DIAG_SCHEMA,
+    user = (f"Fecha de hoy: {today}\n" if today else "") + f"Perfil declarado: {profile}\nConsulta: {query}"
+    return llm_json(system, user, DIAG_SCHEMA,
                     model=SMALL_MODEL, task="diagnostician")
 
 
@@ -79,6 +82,11 @@ def coordinate(diag: dict) -> str:
         return "escalate"
     if diag["tipo"] == "out_of_scope":
         return "out_of_scope"
+    # The schedule mode deduces term, degree and subjects deterministically and asks for itself what it lacks.
+    if diag["domain"] == "schedule" and diag.get("asks_schedule", True):
+        return "schedule"
+    if diag["domain"] == "schedule":   # habla de clases o fechas, pero no pide un horario: búsqueda documental
+        diag["domain"] = "documental"
     # A missing profile alone does not block an answer: retrieval then searches every profile and the
     # pipeline warns which profile the sources apply to. Only other missing data asks for clarification.
     if [m for m in diag["missing_data"] if m != "profile"]:
@@ -102,6 +110,44 @@ MISSING_ES = {"profile": "tu perfil (grado, máster, doctorado o movilidad)",
 
 def clarify_question(missing: list[str]) -> str:
     return "Para responder necesito saber " + ", ".join(MISSING_ES.get(m, m) for m in missing) + "."
+
+
+# Datos que se pueden contestar con un botón. Clave: palabra que aparece en el dato que falta (sin tildes).
+_DEGREES = {"GETI": "Grado en Ingeniería en Tecnologías Industriales (GETI)", "master": "Un máster de la ETSEIB"}
+CLARIFY_OPTIONS = {
+    "cuatrimestre": ("¿De qué cuatrimestre me hablas?", {"otoño": "Cuatrimestre de otoño (Q1)",
+                                                          "primavera": "Cuatrimestre de primavera (Q2)"}),
+    "titulacion": ("¿Qué titulación estudias?", _DEGREES),
+    "grado": ("¿Qué titulación estudias?", _DEGREES),
+    "repetid": ("¿Tienes asignaturas repetidas?", {"si": "Sí, tengo asignaturas repetidas",
+                                                    "no": "No, ninguna repetida"}),
+}
+
+
+def _plain(t: str) -> str:
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFD", t.lower()) if unicodedata.category(c) != "Mn")
+
+
+def clarify(missing: list[str], today: date | None = None) -> dict:
+    """Pide UN dato cada vez (el primero que falta), con botones cuando el dato tiene pocas respuestas posibles.
+    Si el cuatrimestre se puede suponer por la fecha, lo propone primero."""
+    from . import schedule as S
+    # Primero el dato que se contesta con un botón (más rápido para el estudiante); los demás quedan pendientes.
+    missing = sorted(missing, key=lambda m: not any(k in _plain(MISSING_ES.get(m, m)) for k in CLARIFY_OPTIONS))
+    first = MISSING_ES.get(missing[0], missing[0])
+    out = {"question": f"Para responder necesito un dato: {first}.", "missing": missing[0],
+           "pending": missing[1:], "options": []}
+    for key, (question, opts) in CLARIFY_OPTIONS.items():
+        if key in _plain(first):
+            out["question"], out["options"] = question, list(opts.values())
+            if key == "cuatrimestre" and today:
+                guess = opts[S.next_term(today)]
+                out["suggested"] = guess
+                out["options"] = [guess] + [o for o in out["options"] if o != guess]
+                out["question"] = f"¿Te refieres al {guess[0].lower() + guess[1:]}? Es el siguiente periodo de matrícula."
+            break
+    return out
 
 
 # ---------- Herramienta determinista de plazos ----------
@@ -173,7 +219,10 @@ def supervise(response: dict, fragments, today: date, threshold: float) -> tuple
         return "escalate", reasons
     # Verificación con LLM (faithfulness). E5: solo lee los fragmentos citados (menos tokens, menos tiempo).
     cited = set(response["citations"]) if C.get("SUPERVISOR_CITED_ONLY") == "1" else None
-    ctx = "\n".join(f"[{n}] {f.text}" for n, (f, _) in enumerate(fragments, 1) if cited is None or n in cited)
+    # El supervisor ve los fragmentos igual que el agente: con el estado de cada plazo calculado por código
+    # (si no, rechaza como «sin respaldo» las fechas y estados que el agente leyó de la anotación).
+    ctx = "\n".join(f"[{n}] {annotate_deadlines(f.text, today)}" for n, (f, _) in enumerate(fragments, 1)
+                    if cited is None or n in cited)
     v = llm_json(SUPERVISOR_SYSTEM, f"Fragmentos:\n{ctx}\n\nRespuesta:\n{json.dumps(response, ensure_ascii=False)}",
                  SUPERVISOR_SCHEMA, model=SMALL_MODEL, task="supervisor")
     if not v["soportada"]:

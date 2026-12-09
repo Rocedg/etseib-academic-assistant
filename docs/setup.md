@@ -220,6 +220,9 @@ All settings are optional environment variables.
 | `LLM_SMALL_MODEL` | same as `LLM_MODEL` | Smaller model for diagnosis and supervisor, to cut latency |
 | `EMBEDDING_MODEL` | `qwen3-embedding:0.6b` | Embedding model |
 | `OLLAMA_URL` | `http://127.0.0.1:11434` | Where Ollama listens |
+| `LLM_KEEP_ALIVE` | `-1` | Sent with every model call: keeps the model loaded (no 15-40 s reload after 5 idle minutes) |
+| `LLM_CALL_TIMEOUT` | `120` | Seconds one model call may take before the query is handed to a person; raise it (e.g. `300`) on CPU, `0` disables it |
+| `LLM_THINK_TASKS` | — | Tasks allowed to reason first (`diagnostician`, `agent`, `supervisor` or `all`); slower, retried without reasoning on timeout |
 | `ASSISTANT_CONFIG` | `e5` | `e4` (as measured in Entrega 4) or `e5` (final settings) |
 | `RULES` | `all` | Deterministic rules: `all`, `none`, `a,b` or `-a,-b` |
 | `RAG_K` | `3` (e5) | Fragments passed to the agent |

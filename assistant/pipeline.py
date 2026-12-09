@@ -8,9 +8,12 @@ from . import agents as A
 from . import config as C
 from . import rules as R
 from . import schedule as S
+from .llm import LLMTimeout
 
 
 TICKET_QUESTION = "¿Quieres que te prepare el borrador del ticket?"
+PROCEDURE_PROMPT = ("No decidas ni prometas nada sobre su caso: explica solo el procedimiento que indica la normativa "
+                    "(qué tiene que solicitar, dónde, en qué plazo y con qué justificante) y quién lo resuelve. Consulta: ")
 
 
 def _escalate(query, diag, fragments, reasons):
@@ -37,7 +40,7 @@ def timed(traza, stage, fn, *a, **k):
         st[stage] = round(st.get(stage, 0) + time.time() - t, 3)
 
 
-def route(query: str, profile: str | None, traza: dict, diag: dict | None = None) -> tuple[str, dict | None, str]:
+def route(query: str, profile: str | None, traza: dict, diag: dict | None = None, today=None) -> tuple[str, dict | None, str]:
     """Diagnóstico + coordinador, con las reglas deterministas de la E5 delante y detrás del modelo.
     Devuelve (ruta, diagnóstico, consulta que ve el modelo). Cada regla que actúa queda en traza["rules"].
     `diag` permite al banco reutilizar un diagnóstico ya calculado para comparar reglas y modelo."""
@@ -59,10 +62,18 @@ def route(query: str, profile: str | None, traza: dict, diag: dict | None = None
         return "escalate", {"domain": R.guess_domain(query), "tipo": "human_support", "language": lang,
                             "profile": profile, "missing_data": [], "subqueries": []}, query
     if diag is None:
-        diag = timed(traza, "diagnosis", A.diagnose, query, profile)
+        diag = timed(traza, "diagnosis", A.diagnose, query, profile, today)
     diag["profile"] = A.resolve_profile(query, profile, diag["profile"])
     if diag["profile"]:
         diag["missing_data"] = [m for m in diag["missing_data"] if m != "profile"]
+    # El modo horario solo si de verdad pide un horario o grupos («¿cuándo empiezan las clases?» no lo es).
+    diag["asks_schedule"] = bool(re.search(r"horari|timetable|grupos?\b|grups?\b|\bcuadra|combinaci",
+                                           A._plain(query)))
+    # qwen3:8b sin razonamiento pide el cuatrimestre aunque la consulta lo diga: si lo dice, no se pide.
+    if re.search(r"\bq[1-8]\b|otono|primavera|tardor|autumn|spring|cuatrimestre de|quadrimestre de",
+                 A._plain(query)) and any("cuatrimestre" in A._plain(m) for m in diag["missing_data"]):
+        diag["missing_data"] = [m for m in diag["missing_data"] if "cuatrimestre" not in A._plain(m)]
+        traza.setdefault("rules", []).append({"rule": "cuatrimestre", "effect": "la consulta ya dice el cuatrimestre"})
     if "idioma" in rules:
         lang = R.detect_language(query)
         if lang and lang != diag["language"]:
@@ -82,6 +93,21 @@ def route(query: str, profile: str | None, traza: dict, diag: dict | None = None
 
 def handle_query(query: str, indice, faq: list[dict], today: date, profile: str | None = None,
                  memory=None, use_memory: bool = True, use_supervisor: bool = True) -> dict:
+    """Si una llamada al modelo pasa de LLM_CALL_TIMEOUT, la consulta no se queda colgada: se deriva."""
+    t0 = time.time()
+    try:
+        return _handle_query(query, indice, faq, today, profile, memory, use_memory, use_supervisor)
+    except LLMTimeout as e:
+        diag = {"domain": R.guess_domain(query), "tipo": "informational", "language": R.detect_language(query) or "es",
+                "profile": profile, "missing_data": [], "subqueries": []}
+        return {"query": query, "today": today.isoformat(), "route": "timeout", "diagnosis": diag,
+                "supervisor": {"decision": "escalate", "reasons": [str(e)]},
+                "output": _escalate(query, diag, [], [f"el asistente tardó demasiado en responder ({e})"]),
+                "latency_s": round(time.time() - t0, 2)}
+
+
+def _handle_query(query: str, indice, faq: list[dict], today: date, profile: str | None = None,
+                  memory=None, use_memory: bool = True, use_supervisor: bool = True) -> dict:
     traza, t0 = {"query": query, "today": today.isoformat()}, time.time()
 
     if memory is not None and use_memory:
@@ -94,7 +120,7 @@ def handle_query(query: str, indice, faq: list[dict], today: date, profile: str 
             traza["latency_s"] = round(time.time() - t0, 2)
             return traza
 
-    route_, diag, query = route(query, profile, traza)
+    route_, diag, query = route(query, profile, traza, today=today)
     traza["diagnosis"], traza["route"] = diag, route_
     fragments = []
     also_doc = "calendario" in C.active_rules()
@@ -106,9 +132,31 @@ def handle_query(query: str, indice, faq: list[dict], today: date, profile: str 
         output = {"action": "out_of_scope", "message": "Esta consulta no es académica: solo puedo ayudarte con "
                   "la normativa, los trámites y los calendarios de la ETSEIB."}
     elif route_ == "clarify":
-        output = {"action": "clarify", "question": A.clarify_question(diag["missing_data"])}
+        output = {"action": "clarify", **A.clarify(diag["missing_data"], today)}
     elif route_ == "escalate":
-        output = _escalate(query, diag, [], ["petición de atención humana"])
+        reasons = ["petición de atención humana"]
+        human = next((r["effect"] for r in traza.get("rules", []) if r["rule"] == "humano"), "")
+        if "caso_individual" in human or diag.get("tipo") == "incident":
+            # Pide una decisión sobre su caso: la decide una persona, pero el asistente puede explicar el
+            # procedimiento (qué solicitar, dónde y con qué justificante) antes de derivar.
+            reasons = ["la decisión sobre tu caso la toma la universidad"]
+            fragments = timed(traza, "retrieval", indice.search, query, today, domain=diag["domain"],
+                              profile=diag["profile"], also_documental=also_doc)
+            output = _escalate(query, diag, fragments, reasons)
+            if fragments:
+                resp = timed(traza, "drafting", A.answer, diag["domain"], PROCEDURE_PROMPT + query, fragments, diag,
+                             today)
+                decision, why = timed(traza, "verification", A.supervise, resp, fragments, today, indice.threshold) \
+                    if use_supervisor else ("off", [])
+                traza["supervisor"] = {"decision": decision, "reasons": why}
+                if decision != "escalate" and resp.get("answer"):
+                    output["explanation"] = resp["answer"]
+                    output["next_actions"] = resp.get("next_actions", [])
+                    output["sources"] = [f"[{n}] {f.source} · {f.section} · {f.url} · v{f.version}"
+                                         for n, (f, _) in enumerate(fragments, 1) if n in resp["citations"]]
+        else:
+            output = _escalate(query, diag, [], reasons)
+        traza["escalation_source"] = "regla" if human else "modelo"
     elif route_ == "schedule":
         output, fragments = _schedule(query, indice, diag, today, traza)
     else:
