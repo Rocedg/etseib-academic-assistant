@@ -164,6 +164,18 @@ input.aclaracion{flex:1;min-width:200px;font:inherit;padding:9px 12px;border-rad
 .error{background:var(--bad-soft);color:var(--bad);border-radius:10px;padding:10px 12px}
 footer{max-width:1180px;margin:0 auto;padding:0 24px 28px;color:var(--muted);font-size:12.5px;text-align:center}
 /* diálogos */
+/* ---------- documentos (actualización del corpus) ---------- */
+#dlgDocs{max-width:860px}
+#dlgDocs table{width:100%;border-collapse:collapse;font-size:12.5px}
+#dlgDocs td,#dlgDocs th{border-bottom:1px solid var(--line);padding:5px 6px;text-align:left;vertical-align:top}
+#dlgDocs th{color:var(--muted);font-weight:600}
+#dlgDocs .docs-wrap{max-height:42vh;overflow:auto;margin:10px 0}
+.cambio{border:1px solid #f1d48a;background:#fffaf0;border-radius:12px;padding:10px 12px;margin:10px 0}
+.cambio h3{margin:0 0 6px;font-size:14px}
+.cambio .fecha{display:inline-block;background:#fde9b8;color:#7a5200;border-radius:8px;padding:1px 8px;margin:2px 4px 2px 0;font-weight:650;font-size:12.5px}
+.cambio .antes{color:#a12828;text-decoration:line-through;font-size:12.5px}
+.cambio .despues{color:#0f6b55;font-size:12.5px}
+.tag-act{background:#e2f6f1;color:#0f6b55;border-radius:99px;padding:0 7px;font-size:11px;font-weight:650}
 dialog{border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);padding:22px;max-width:420px;width:calc(100% - 32px)}
 dialog::backdrop{background:rgba(11,31,58,.45)}
 dialog input{width:100%;margin:10px 0}
@@ -190,6 +202,7 @@ dialog input{width:100%;margin:10px 0}
   <span class="pill solo-tec" id="estado"><span class="dot"></span><span>Conectando…</span></span>
   <label class="interruptor" title="Muestra las etapas, los tiempos, la fecha simulada y la traza de cada consulta">
     <input type="checkbox" id="vistaTecnica"> Vista técnica</label>
+  <button class="pill solo-tec" id="btnDocs" title="Documentos del corpus y actualizaciones">Documentos</button>
   <button class="pill" id="btnToken" title="Cambiar el token de acceso">Token</button>
 </header>
 <div class="aviso-ia" role="note"><span>🤖</span><span><b>Responde una IA.</b> Las respuestas son orientativas: comprueba cada dato en su fuente oficial. Las decisiones sobre tu caso las toma la universidad.</span></div>
@@ -238,6 +251,19 @@ dialog input{width:100%;margin:10px 0}
   </section>
 </main>
 <footer>ETSEIB Solve · prototipo del proyecto de Gestión de Proyectos · ETSEIB – UPC. El asistente orienta y no decide: no accede a tu expediente ni envía nada por ti.</footer>
+
+<dialog id="dlgDocs">
+  <h2 style="margin:0;font-size:17px">Documentos del corpus</h2>
+  <div class="nota" id="docsMeta"></div>
+  <div class="fila" style="margin-top:8px">
+    <button class="primary" id="docsCheck">Buscar actualizaciones</button>
+    <label class="interruptor" title="Simula que la UPC publica un calendario nuevo (cambian fechas del Q2)"><input type="checkbox" id="docsDemo" checked> Modo demo</label>
+    <div class="grow"></div><span class="nota" id="docsMsg"></span>
+  </div>
+  <div id="docsPending"></div>
+  <div class="docs-wrap"><table id="docsTable"></table></div>
+  <div class="fila" style="justify-content:flex-end"><button id="docsRevert" class="oculto">Deshacer la última actualización</button><div class="grow"></div><button id="docsClose">Cerrar</button></div>
+</dialog>
 
 <dialog id="dlgPerfil">
   <h2 style="margin:0 0 4px;font-size:17px">¿Qué estudias?</h2>
@@ -620,6 +646,53 @@ async function openDoc(id, section) {
   } catch (e) { alertBox(e.message); }
 }
 $("docClose").onclick = () => $("dlgDoc").close();
+
+// ---- documentos: estado del corpus y actualización con aprobación humana ----
+async function loadDocs() {
+  const d = await api("GET", "/v1/admin/docs");
+  $("docsMeta").textContent = `${d.docs.length} documentos · ${d.fragments} fragmentos en el índice · cargado ${(d.loaded || "").replace("T", " ")}`;
+  $("docsTable").innerHTML = `<tr><th>Documento</th><th>Vigencia</th><th>Versión</th><th>Última comprobación</th></tr>` +
+    d.docs.map(x => `<tr><td>${esc(x.title.split(" (")[0])}${x.updated ? ` <span class="tag-act">actualizado ${esc(x.updated.slice(0, 16).replace("T", " "))}</span>` : ""}` +
+      `${x.pending ? ` <span class="est est-clarify">cambio pendiente</span>` : ""}</td>` +
+      `<td>${esc(x.valid_from || "")} → ${esc(x.valid_until || "—")}</td><td><code>${esc(x.version)}</code></td>` +
+      `<td>${x.checked ? esc(x.checked.slice(0, 16).replace("T", " ")) + " · " + esc(x.check_status || "") : "nunca"}</td></tr>`).join("");
+  $("docsPending").innerHTML = d.pending.map(p => `<div class="cambio"><h3>📄 ${esc(p.title.split(" (")[0])} <span class="nota">· ${esc(p.origin)}</span></h3>` +
+    p.changes.map(c => `<div><b>§ ${esc(c.section)}</b> <span class="nota">(${esc(c.kind)})</span>` +
+      c.lines.map(l => `<div>${l.dates.map(x => `<span class="fecha">📅 ${esc(x)}</span>`).join("")}</div>` +
+        (l.before ? `<div class="antes">${esc(l.before)}</div>` : "") + (l.after ? `<div class="despues">${esc(l.after)}</div>` : "")).join("") + `</div>`).join("") +
+    `<div class="fila" style="justify-content:flex-end;margin-top:8px"><button data-discard="${esc(p.doc)}">Descartar</button>` +
+    `<button class="primary" data-apply="${esc(p.doc)}">Aplicar</button></div></div>`).join("");
+  $("docsPending").querySelectorAll("[data-apply]").forEach(b => b.onclick = () => docsAction("apply", b.dataset.apply, b));
+  $("docsPending").querySelectorAll("[data-discard]").forEach(b => b.onclick = () => docsAction("discard", b.dataset.discard, b));
+  $("docsRevert").classList.toggle("oculto", !d.revertible.length);
+  $("docsRevert").onclick = async () => {
+    $("docsRevert").disabled = true; $("docsMsg").textContent = "Restaurando la versión anterior…";
+    try { for (const doc of d.revertible) await api("POST", "/v1/admin/revert/" + doc); $("docsMsg").textContent = "Versión anterior restaurada."; }
+    catch (e) { $("docsMsg").textContent = e.message; }
+    $("docsRevert").disabled = false; loadDocs(); health();
+  };
+}
+async function docsAction(op, doc, btn) {
+  btn.disabled = true; $("docsMsg").textContent = op === "apply" ? "Aplicando y recargando el índice…" : "Descartando…";
+  try {
+    const r = await api("POST", `/v1/admin/${op}/${doc}`);
+    $("docsMsg").textContent = op === "apply" ? `Aplicado: versión ${r.applied.from} → ${r.applied.to} · índice recargado en ${r.reload.seconds} s` : "Descartado.";
+  } catch (e) { $("docsMsg").textContent = e.message; }
+  loadDocs(); health();
+}
+$("btnDocs").onclick = async () => {
+  $("docsMsg").textContent = "";
+  try { await loadDocs(); $("dlgDocs").showModal(); } catch (e) { alertBox(e.message); }
+};
+$("docsCheck").onclick = async () => {
+  $("docsCheck").disabled = true; $("docsMsg").textContent = "Comprobando las fuentes oficiales…";
+  try {
+    const r = await api("POST", "/v1/admin/check", {demo: $("docsDemo").checked});
+    $("docsMsg").textContent = r.pending.length ? `${r.pending.length} documento(s) con cambios: revísalos y aplícalos.` : "Todo al día: no hay cambios.";
+  } catch (e) { $("docsMsg").textContent = e.message; }
+  $("docsCheck").disabled = false; loadDocs();
+};
+$("docsClose").onclick = () => $("dlgDocs").close();
 
 async function follow(id) {
   clearTimeout(timer); current = id; loadHistory();

@@ -166,51 +166,66 @@ def _mark(stage):
         time.sleep(STAGE_DELAY)   # rehearsal only: makes the stages visible in the UI
 
 
+RELOAD_LOCK = threading.Lock()
+
+
+def build_index():
+    """(Re)construye índice y memoria a partir de data/corpus. Se llama al arrancar y tras actualizar documentos:
+    los embeddings de los fragmentos que no han cambiado salen de la caché, así que recargar tarda segundos."""
+    A, L = PIPE["agents"], PIPE["llm"]
+    from assistant.corpus import load_corpus
+    from assistant.memory import AnswerMemory, fingerprint
+    from assistant.retrieval import Index
+    with RELOAD_LOCK:
+        t = time.time()
+        index = Index(load_corpus(ROOT / "data" / "corpus"))
+        faq = json.loads((ROOT / "data" / "faq.json").read_text(encoding="utf-8"))
+        # la huella del corpus cambia con cualquier documento: la memoria descarta las respuestas antiguas
+        memory = AnswerMemory(None if MOCK else MEMORY_FILE, fingerprint(index.fragments, faq)) if USE_MEMORY else None
+        if memory is not None:
+            memory.lookup = _wrap(memory.lookup, "memory")
+        search = index.search
+
+        def search_and_record(*a, **k):
+            _mark("retrieval")
+            res = search(*a, **k)
+            j = JOBS.get(CURRENT["job"])
+            if j is not None:
+                today = k.get("today") or (a[1] if len(a) > 1 else date.today())
+                # text as the agent sees it: each deadline annotated by the deterministic deadline tool
+                j["retrieved"] = [{"n": n, "id": f.id, "source": f.source, "section": f.section, "url": f.url,
+                                   "version": f.version, "score": round(s, 4),
+                                   "text": A.annotate_deadlines(f.text, today)[:1500]}
+                                  for n, (f, s) in enumerate(res, 1)]
+            return res
+        index.search = search_and_record
+        PIPE.update(index=index, faq=faq, memory=memory, loaded=datetime.now().isoformat(timespec="seconds"))
+        return {"fragments": len(index.fragments), "seconds": round(time.time() - t, 1)}
+
+
+def _wrap(fn, stage):
+    def f(*a, **k):
+        _mark(stage)
+        return fn(*a, **k)
+    return f
+
+
 def load_pipeline():
     sys.path.insert(0, str(ROOT))
     import assistant.agents as A
     import assistant.llm as L
     import assistant.schedule as S
-    from assistant.corpus import load_corpus
-    from assistant.memory import AnswerMemory, fingerprint
     from assistant.pipeline import handle_query
-    from assistant.retrieval import Index
-    t = time.time()
-    index = Index(load_corpus(ROOT / "data" / "corpus"))   # embeddings computed ONCE, at start-up
-    faq = json.loads((ROOT / "data" / "faq.json").read_text(encoding="utf-8"))
-    memory = AnswerMemory(None if MOCK else MEMORY_FILE, fingerprint(index.fragments, faq)) if USE_MEMORY else None
-    PIPE.update(index=index, llm=L, handle=handle_query, faq=faq, memory=memory, agents=A)
-
+    PIPE.update(llm=L, handle=handle_query, agents=A)
     # Instrumentation without touching assistant/: pipeline.py calls A.<function>, so wrapping the
     # module attributes is enough for the UI to see the current stage and the retrieved fragments.
-    def wrap(fn, stage):
-        def f(*a, **k):
-            _mark(stage)
-            return fn(*a, **k)
-        return f
-    A.diagnose = wrap(A.diagnose, "diagnosis")
-    A.answer = wrap(A.answer, "drafting")
-    A.supervise = wrap(A.supervise, "verification")
-    A.schedule_params = wrap(A.schedule_params, "drafting")
-    S.verify = wrap(S.verify, "verification")
-    if memory is not None:
-        memory.lookup = wrap(memory.lookup, "memory")
-    search = index.search
-
-    def search_and_record(*a, **k):
-        _mark("retrieval")
-        res = search(*a, **k)
-        j = JOBS.get(CURRENT["job"])
-        if j is not None:
-            today = k.get("today") or (a[1] if len(a) > 1 else date.today())
-            # text as the agent sees it: each deadline annotated by the deterministic deadline tool
-            j["retrieved"] = [{"n": n, "id": f.id, "source": f.source, "section": f.section, "url": f.url,
-                               "version": f.version, "score": round(s, 4),
-                               "text": A.annotate_deadlines(f.text, today)[:1500]}
-                              for n, (f, s) in enumerate(res, 1)]
-        return res
-    index.search = search_and_record
-    print(f"Pipeline cargado en {time.time() - t:.1f} s ({len(index.fragments)} fragmentos, "
+    A.diagnose = _wrap(A.diagnose, "diagnosis")
+    A.answer = _wrap(A.answer, "drafting")
+    A.supervise = _wrap(A.supervise, "verification")
+    A.schedule_params = _wrap(A.schedule_params, "drafting")
+    S.verify = _wrap(S.verify, "verification")
+    r = build_index()   # embeddings computed at start-up (cached on disk)
+    print(f"Pipeline cargado en {r['seconds']:.1f} s ({r['fragments']} fragmentos, "
           f"backend {L.BACKEND}, modelo {L.MODEL})")
 
 
@@ -342,6 +357,10 @@ class Gateway(BaseHTTPRequestHandler):
                                         "running_s": round(time.time() - JOBS[CURRENT["job"]]["started"], 1)
                                         if CURRENT["job"] in JOBS else None,
                                         "memory": PIPE["memory"].summary() if PIPE.get("memory") else None})
+            if path == "/v1/admin/reload" and method == "POST":   # actualizar_corpus.py, solo desde este PC
+                if self.client_address[0] != "127.0.0.1" or self.headers.get("X-Forwarded-For"):
+                    return self._send(403, {"error": "solo desde el propio servidor"})
+                return self._send(200, build_index())
             user = who(self.headers.get("Authorization"))
             if not user:
                 return self._send(401, {"error": "falta un token válido (Authorization: Bearer ...)"})
@@ -350,6 +369,8 @@ class Gateway(BaseHTTPRequestHandler):
             if path == "/v1/me/consent" and method == "POST":
                 set_consent(user, json.loads(self._body() or b"{}").get("allow"))
                 return self._send(200, self._me(user))
+            if path.startswith("/v1/admin/"):
+                return self._admin(method, path.split("/")[3:])
             if path.startswith("/v1/docs/") and method == "GET":
                 return self._doc(path.rsplit("/", 1)[1])
             if path == "/v1/queries" and method == "GET":
@@ -378,6 +399,29 @@ class Gateway(BaseHTTPRequestHandler):
             _log({"ts": datetime.now().isoformat(timespec="seconds"), "user": user,
                   "ip": self.headers.get("X-Forwarded-For") or self.client_address[0],
                   "method": method, "path": path, "code": self._code, "ms": round((time.time() - t0) * 1000)})
+
+    def _admin(self, method, parts):
+        """Actualización de documentos desde la vista técnica (assistant/updater.py)."""
+        from assistant import updater as U
+        op, arg = parts[0], (parts[1] if len(parts) > 1 else None)
+        if op == "docs" and method == "GET":
+            return self._send(200, {"docs": U.documents(), "pending": U.pending(), "revertible": U.revertible(),
+                                    "loaded": PIPE.get("loaded"), "fragments": len(PIPE["index"].fragments)})
+        if method != "POST":
+            return self._send(404, {"error": "ruta no permitida"})
+        if op == "check":
+            body = json.loads(self._body() or b"{}")
+            U.check(demo=bool(body.get("demo")), log=lambda *a: None)
+            return self._send(200, {"pending": U.pending()})
+        if op == "apply" and arg:
+            h = U.apply(arg)
+            return self._send(200, {"applied": h, "reload": build_index()})
+        if op == "discard" and arg:
+            return self._send(200, {"discarded": U.discard(arg)})
+        if op == "revert" and arg:
+            h = U.revert(arg)
+            return self._send(200, {"reverted": h, "reload": build_index()})
+        return self._send(404, {"error": "ruta no permitida"})
 
     def _doc(self, doc_id):
         """Full source document used in an answer, so the student can open and check it."""
