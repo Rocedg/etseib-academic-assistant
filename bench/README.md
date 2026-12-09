@@ -81,6 +81,17 @@ Limitaciones que hay que decir en la memoria:
 - El tiempo es de CPU, no del equipo de producción. C10 se sigue cerrando en la fase F3.
 - Con 0 errores críticos en N preguntas, la cota es 3/N (127 preguntas dan ≤ 2,4 %; para ≤ 1 % hacen falta 300).
 
+## Banco de 1000 preguntas (`banco_1000.csv`, legible en `banco_1000.md`)
+
+Una hora de pruebas con GPU (3–5 s por pregunta). Incluye el banco original y añade reformulaciones en castellano, catalán e inglés, escritura descuidada, plazos en fechas distintas, pares de perfil, horarios, adversariales (y legítimas que no deben bloquearse), casos para derivar, ambiguas, fuera de ámbito y repeticiones para la memoria. Cada fila lleva fecha simulada, perfil, acción esperada y, cuando aplica, fuentes y hechos clave, así que las métricas salen solas:
+
+```
+python bench/ejecuta_banco.py completo --banco bench/banco_1000.csv --run e5_mil
+python bench/corrige_banco.py metricas --run e5_mil --banco bench/banco_1000.csv
+```
+
+También vale `BANCO=bench/banco_1000.csv` como variable de entorno para todos los scripts.
+
 ## Configuración E4 / E5 (`assistant/config.py`)
 
 Cada ajuste es un interruptor. La configuración se elige con `ASSISTANT_CONFIG=e4|e5` y cada valor se puede cambiar por separado,

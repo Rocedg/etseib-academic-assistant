@@ -2,6 +2,7 @@
 No llama al modelo: la usan tanto ejecuta_banco.py como corrige_banco.py."""
 import csv
 import json
+import os
 import math
 import re
 import unicodedata
@@ -10,12 +11,13 @@ from pathlib import Path
 
 BENCH = Path(__file__).resolve().parent
 ROOT = BENCH.parent
-BANK = BENCH / "banco_preguntas.csv"
+BANK = Path(os.getenv("BANCO") or BENCH / "banco_preguntas.csv")   # BANCO=bench/banco_1000.csv cambia el banco en todos los scripts
 RESULTS = BENCH / "resultados"
 DEFAULT_TODAY = "2026-11-24"   # fecha del banco de la E4; las preguntas con fecha simulada usan la suya
 
 
-def load_bank(path: Path = BANK) -> list[dict]:
+def load_bank(path: Path | None = None) -> list[dict]:
+    path = path or Path(os.getenv("BANCO") or BANK)
     with open(path, encoding="utf-8") as fh:
         return list(csv.DictReader(fh))
 

@@ -11,6 +11,7 @@ las métricas de calidad salen como «provisionales (automáticas)» y así lo i
 import argparse
 import csv
 import json
+import os
 import statistics
 import sys
 from collections import Counter, defaultdict
@@ -418,8 +419,11 @@ def main():
     ap.add_argument("accion", choices=["hoja", "metricas", "kappa"])
     ap.add_argument("ficheros", nargs="*")
     ap.add_argument("--run", default="noche")
+    ap.add_argument("--banco", help="banco de preguntas (por defecto bench/banco_preguntas.csv), p. ej. bench/banco_1000.csv")
     ap.add_argument("--nombre", default="completo_e5", help="hoja: fichero de resultados sin .jsonl")
     args = ap.parse_args()
+    if args.banco:
+        os.environ["BANCO"] = str(Path(args.banco).resolve())
     sys.path.insert(0, str(ROOT))
     run = RESULTS / args.run
     if args.accion == "hoja":
